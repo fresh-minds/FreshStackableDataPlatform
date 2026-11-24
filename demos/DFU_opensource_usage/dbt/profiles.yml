@@ -1,0 +1,16 @@
+# In-cluster profile. Trino runs with `authentication: []` — only the
+# X-Trino-User header is sent; OPA authorises the technical user `smoketest`.
+dfu_opensource_usage:
+  target: prod
+  outputs:
+    prod:
+      type: trino
+      method: none
+      user: smoketest
+      host: trino-coordinator.odap-platform.svc.cluster.local
+      port: 8443
+      http_scheme: https
+      cert: false
+      database: silver
+      schema: dfu_opensource_usage_silver
+      threads: 4

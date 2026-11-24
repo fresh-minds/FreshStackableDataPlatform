@@ -1,0 +1,23 @@
+# Logs datasource: Vector ships every pod's stdout to OpenSearch (logs-YYYY.MM.DD).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dfu-opensearch-logs-datasource
+  namespace: odap-monitoring
+  labels: {grafana_datasource: "1", app.kubernetes.io/part-of: dfu-opensource-usage}
+data:
+  dfu-opensearch-logs.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: OpenSearch Logs
+        uid: dfu-opensearch-logs
+        type: elasticsearch
+        access: proxy
+        url: http://opensearch.odap-meta.svc.cluster.local:9200
+        isDefault: false
+        jsonData:
+          index: "logs-*"
+          timeField: "timestamp"
+          logMessageField: "message"
+          logLevelField: ""
+          maxConcurrentShardRequests: 5

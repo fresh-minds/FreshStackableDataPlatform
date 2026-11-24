@@ -1,0 +1,59 @@
+name: dfu_opensource_usage
+version: "1.0.0"
+config-version: 2
+profile: dfu_opensource_usage
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: target
+clean-targets: [target, logs]
+
+# All three Trino catalogs (bronze/silver/gold) share one Hive Metastore, so
+# each layer gets its own schema name to keep them apart.
+models:
+  dfu_opensource_usage:
+    +on_table_exists: replace
+    +materialized: table
+    # meta.openmetadata = governance as code: the OpenMetadata dbt connector applies
+    # owner, domain, tier and tags to the Trino tables (see ../jobs/om_ingest.py).
+    staging:
+      +database: silver
+      +schema: dfu_opensource_usage_silver
+      +tags: [staging, dfu_opensource_usage]
+      +meta:
+        owner: dfu_team
+        layer: silver
+        openmetadata: {owner: dfu_team, domain: DFU, tier: Tier.Tier3, tags: [Confidentiality.Public, PII.None]}
+    intermediate:
+      +database: silver
+      +schema: dfu_opensource_usage_silver
+      +tags: [intermediate, dfu_opensource_usage]
+      +meta:
+        owner: dfu_team
+        layer: silver
+        openmetadata: {owner: dfu_team, domain: DFU, tier: Tier.Tier3, tags: [Confidentiality.Public, PII.None]}
+    marts:
+      +database: gold
+      +schema: dfu_opensource_usage_gold
+      +tags: [gold, dfu_opensource_usage]
+      +meta:
+        owner: dfu_team
+        layer: gold
+        openmetadata:
+          owner: dfu_team
+          domain: DFU
+          tier: Tier.Tier2
+          tags: [Confidentiality.Public, PII.None]
+          customProperties: {publiek_te_publiceren: "true", dbt_domain: dfu}  # single-select enum: a scalar, not a list
+
+seeds:
+  dfu_opensource_usage:
+    +database: silver
+    +schema: dfu_opensource_usage_silver
+    +tags: [seed, dfu_opensource_usage]
+    +meta:
+      owner: dfu_team
+      layer: silver
+      openmetadata: {owner: dfu_team, domain: DFU, tier: Tier.Tier3, tags: [Confidentiality.Public, PII.None]}

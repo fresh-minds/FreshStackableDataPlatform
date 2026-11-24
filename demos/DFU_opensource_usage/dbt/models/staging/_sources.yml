@@ -1,0 +1,98 @@
+version: 2
+
+# Column-level glossary terms (meta.openmetadata.glossary) and the source-level
+# meta.openmetadata block are applied to the bronze Trino tables by the
+# OpenMetadata dbt connector.
+sources:
+  - name: github_innovation_graph
+    description: >-
+      **GitHub Innovation Graph**: a public dataset (CC0-1.0) with quarterly
+      per-economy statistics on developer activity on GitHub since 2020-Q1.
+      Airflow task `ingest_to_minio` downloads it, lands it as raw CSV in
+      `s3://odap-raw/dfu_opensource_usage/github_innovation_graph/<dataset>/load_date=…/`
+      and loads it as Delta tables into the bronze zone (`s3://odap-bronze/dfu_opensource_usage/…`).
+      Source: https://github.com/github/innovationgraph
+    database: bronze
+    schema: dfu_opensource_usage_bronze
+    loader: "Airflow DAG DFU_opensource_usage → task ingest_to_minio"
+    meta:
+      license: CC0-1.0
+      url: https://github.com/github/innovationgraph
+      openmetadata:
+        owner: dfu_team
+        domain: DFU
+        tier: Tier.Tier4
+        tags: [Confidentiality.Public, PII.None]
+        glossary: [OpenSourceEurope.GitHubInnovationGraph]
+    tables:
+      - name: raw_developers
+        description: Developers (active accounts) per economy per quarter.
+        columns:
+          - {name: developers, description: '{{ doc("col_developers") }}', tests: [not_null],
+             meta: {openmetadata: {glossary: [OpenSourceEurope.OpenSourceDeveloper]}}}
+          - {name: iso2_code, description: '{{ doc("col_iso2_code") }}', tests: [not_null],
+             meta: {openmetadata: {glossary: [OpenSourceEurope.Economy]}}}
+          - {name: year, description: '{{ doc("col_year") }}', tests: [not_null]}
+          - {name: quarter, description: '{{ doc("col_quarter") }}', tests: [not_null]}
+          - {name: _data_source, description: '{{ doc("col_data_source") }}'}
+          - {name: _source_file, description: '{{ doc("col_source_file") }}'}
+          - {name: _ingested_at, description: '{{ doc("col_ingested_at") }}'}
+      - name: raw_repositories
+        description: Repositories per economy per quarter.
+        columns:
+          - {name: repositories, description: '{{ doc("col_repositories") }}'}
+          - {name: iso2_code, description: '{{ doc("col_iso2_code") }}',
+             meta: {openmetadata: {glossary: [OpenSourceEurope.Economy]}}}
+          - {name: year, description: '{{ doc("col_year") }}'}
+          - {name: quarter, description: '{{ doc("col_quarter") }}'}
+          - {name: _data_source, description: '{{ doc("col_data_source") }}'}
+          - {name: _source_file, description: '{{ doc("col_source_file") }}'}
+          - {name: _ingested_at, description: '{{ doc("col_ingested_at") }}'}
+      - name: raw_organizations
+        description: GitHub organisations per economy per quarter.
+        columns:
+          - {name: organizations, description: '{{ doc("col_organizations") }}'}
+          - {name: iso2_code, description: '{{ doc("col_iso2_code") }}',
+             meta: {openmetadata: {glossary: [OpenSourceEurope.Economy]}}}
+          - {name: year, description: '{{ doc("col_year") }}'}
+          - {name: quarter, description: '{{ doc("col_quarter") }}'}
+          - {name: _data_source, description: '{{ doc("col_data_source") }}'}
+          - {name: _source_file, description: '{{ doc("col_source_file") }}'}
+          - {name: _ingested_at, description: '{{ doc("col_ingested_at") }}'}
+      - name: raw_git_pushes
+        description: Git pushes per economy per quarter.
+        columns:
+          - {name: git_pushes, description: '{{ doc("col_git_pushes") }}'}
+          - {name: iso2_code, description: '{{ doc("col_iso2_code") }}',
+             meta: {openmetadata: {glossary: [OpenSourceEurope.Economy]}}}
+          - {name: year, description: '{{ doc("col_year") }}'}
+          - {name: quarter, description: '{{ doc("col_quarter") }}'}
+          - {name: _data_source, description: '{{ doc("col_data_source") }}'}
+          - {name: _source_file, description: '{{ doc("col_source_file") }}'}
+          - {name: _ingested_at, description: '{{ doc("col_ingested_at") }}'}
+      - name: raw_licenses
+        description: Distinct pushers per SPDX license per economy per quarter.
+        columns:
+          - {name: num_pushers, description: '{{ doc("col_num_pushers") }}'}
+          - {name: spdx_license, description: '{{ doc("col_spdx_license") }}',
+             meta: {openmetadata: {glossary: [OpenSourceEurope.SPDXLicense]}}}
+          - {name: iso2_code, description: '{{ doc("col_iso2_code") }}',
+             meta: {openmetadata: {glossary: [OpenSourceEurope.Economy]}}}
+          - {name: year, description: '{{ doc("col_year") }}'}
+          - {name: quarter, description: '{{ doc("col_quarter") }}'}
+          - {name: _data_source, description: '{{ doc("col_data_source") }}'}
+          - {name: _source_file, description: '{{ doc("col_source_file") }}'}
+          - {name: _ingested_at, description: '{{ doc("col_ingested_at") }}'}
+      - name: raw_languages
+        description: Distinct pushers per programming language per economy per quarter.
+        columns:
+          - {name: num_pushers, description: '{{ doc("col_num_pushers") }}'}
+          - {name: language, description: '{{ doc("col_language") }}'}
+          - {name: language_type, description: '{{ doc("col_language_type") }}'}
+          - {name: iso2_code, description: '{{ doc("col_iso2_code") }}',
+             meta: {openmetadata: {glossary: [OpenSourceEurope.Economy]}}}
+          - {name: year, description: '{{ doc("col_year") }}'}
+          - {name: quarter, description: '{{ doc("col_quarter") }}'}
+          - {name: _data_source, description: '{{ doc("col_data_source") }}'}
+          - {name: _source_file, description: '{{ doc("col_source_file") }}'}
+          - {name: _ingested_at, description: '{{ doc("col_ingested_at") }}'}

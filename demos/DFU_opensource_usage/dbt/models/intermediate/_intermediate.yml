@@ -1,0 +1,24 @@
+version: 2
+models:
+  - name: int_country_quarter_activity
+    description: >-
+      One row per European country per quarter, with developers, repositories, organisations
+      and pushes joined to the reference data (region, EU membership, population).
+    columns:
+      - {name: iso2_code, description: '{{ doc("col_iso2_code") }}',
+         tests: [not_null, {relationships: {to: ref('dfu_european_countries'), field: iso2_code}}],
+         meta: {openmetadata: {glossary: [OpenSourceEurope.Economy]}}}
+      - {name: country_name, description: '{{ doc("col_country_name") }}'}
+      - {name: region, description: '{{ doc("col_region") }}'}
+      - {name: eu_member, description: '{{ doc("col_eu_member") }}',
+         meta: {openmetadata: {glossary: [OpenSourceEurope.EU27]}}}
+      - {name: population_2024, description: '{{ doc("col_population_2024") }}'}
+      - {name: year, description: '{{ doc("col_year") }}'}
+      - {name: quarter, description: '{{ doc("col_quarter") }}'}
+      - {name: year_quarter, description: '{{ doc("col_year_quarter") }}'}
+      - {name: quarter_start_date, description: '{{ doc("col_quarter_start_date") }}'}
+      - {name: developers, description: '{{ doc("col_developers") }}', tests: [not_null],
+         meta: {openmetadata: {glossary: [OpenSourceEurope.OpenSourceDeveloper]}}}
+      - {name: repositories, description: '{{ doc("col_repositories") }}'}
+      - {name: organizations, description: '{{ doc("col_organizations") }}'}
+      - {name: git_pushes, description: '{{ doc("col_git_pushes") }}'}
