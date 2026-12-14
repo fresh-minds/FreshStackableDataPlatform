@@ -1,0 +1,31 @@
+# k3d overlay for platform/15-portal.
+#
+# Demo/test-mode: oauth2-proxy laat alle routes door zonder login
+# (OAUTH2_PROXY_SKIP_AUTH_ROUTES env wint van de config-file-waarde).
+# De portal-shell degradeert netjes: /oauth2/userinfo geeft 401 en
+# loadIdentity() valt terug op de SSR-default persona. Features die het
+# access-token nodig hebben (CSV-upload naar MinIO via portal-backend)
+# werken anoniem NIET — expliciet inloggen via /oauth2/sign_in kan nog.
+#
+# ALLEEN lokaal (k3d): stackit/aks houden de normale OIDC-flow.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../platform/15-portal
+patches:
+  - target:
+      kind: Deployment
+      name: portal
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: portal
+      spec:
+        template:
+          spec:
+            containers:
+              - name: oauth2-proxy
+                env:
+                  - name: OAUTH2_PROXY_SKIP_AUTH_ROUTES
+                    value: "^/"

@@ -1,0 +1,29 @@
+# k3d overlay for platform/17-multica.
+#
+# Demo/test-mode: zelfde patroon als 15-portal — oauth2-proxy laat alle
+# routes door zonder login (env wint van de config-file). Zonder dit
+# bounce'n tailnet-bezoekers naar keycloak.uwv-platform.local, wat buiten
+# deze machine niet resolvet.
+#
+# ALLEEN lokaal (k3d): stackit/aks houden de normale OIDC-flow.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../platform/17-multica
+patches:
+  - target:
+      kind: Deployment
+      name: multica-oauth2-proxy
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: multica-oauth2-proxy
+      spec:
+        template:
+          spec:
+            containers:
+              - name: oauth2-proxy
+                env:
+                  - name: OAUTH2_PROXY_SKIP_AUTH_ROUTES
+                    value: "^/"

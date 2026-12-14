@@ -50,3 +50,14 @@ grafana:
   persistence:
     storageClassName: local-path
   # Chart-managed Grafana ingress is now in the base values.yaml.
+  #
+  # Demo/test-mode (alleen k3d): anonieme bezoekers zijn Admin, zodat
+  # testgebruikers op het tailnet zonder Keycloak-login kunnen kijken.
+  # oauth_auto_login moet uit, anders schiet de login-pagina alsnog door
+  # naar Keycloak; expliciet inloggen kan nog via /grafana/login.
+  grafana.ini:
+    auth:
+      oauth_auto_login: false
+    auth.anonymous:
+      enabled: true
+      org_role: Admin
