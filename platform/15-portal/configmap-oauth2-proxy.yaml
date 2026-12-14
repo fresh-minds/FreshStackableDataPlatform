@@ -72,8 +72,8 @@ data:
     # Roles uit Keycloak realm-roles claim → groups
     oidc_groups_claim       = "roles"
 
-    # Smoke-test endpoint mag bypassen
-    skip_auth_routes        = ["^/api/health$"]
+    # Smoke-test endpoint en robots.txt mogen auth bypassen
+    skip_auth_routes        = ["^/api/health$", "^/robots\\.txt$"]
 
     # Logs
     standard_logging        = true
