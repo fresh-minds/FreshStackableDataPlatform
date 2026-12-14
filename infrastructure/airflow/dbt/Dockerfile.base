@@ -1,0 +1,24 @@
+# Base image: uwv/dbt-trino:1.9.0
+# Built locally because ghcr.io/dbt-labs/dbt-trino:1.9.0 is auth-gated
+# and not published for linux/arm64. python:3.11-slim is multi-arch.
+#
+# Build:
+#   docker build -t uwv/dbt-trino:1.9.0 -f infrastructure/airflow/dbt/Dockerfile.base infrastructure/airflow/dbt/
+FROM python:3.11-slim
+
+ENV PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PYTHONUNBUFFERED=1
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN pip install --upgrade pip \
+    && pip install \
+        'dbt-core==1.9.10' \
+        'dbt-trino==1.9.0'
+
+WORKDIR /usr/app/dbt
+ENTRYPOINT ["dbt"]
+CMD ["--help"]

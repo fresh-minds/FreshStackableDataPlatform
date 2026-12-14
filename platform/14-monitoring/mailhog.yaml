@@ -33,7 +33,10 @@ spec:
         fsGroup: 1000
       containers:
         - name: mailhog
-          image: mailhog/mailhog:v1.0.1
+          # jcalonso-build i.p.v. mailhog/mailhog: het officiële image is
+          # amd64-only en crasht op arm64-machines met "exec format error";
+          # deze rebuild is multi-arch (amd64+arm64), zelfde versie.
+          image: jcalonso/mailhog:v1.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - name: smtp

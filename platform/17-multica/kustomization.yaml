@@ -45,10 +45,13 @@ resources:
 # `digest:` in the same block. Get a digest with:
 #   docker buildx imagetools inspect ghcr.io/multica-ai/multica-backend:v0.6.0
 images:
+  # NB: "v0.6.0" (de oorspronkelijke pin) heeft upstream nooit bestaan —
+  # ghcr.io/v2/.../tags/list kent alleen v0.3.x-tags. Gepind op de nieuwste
+  # gepubliceerde tags per repo (backend en web lopen niet gelijk op).
   - name: ghcr.io/multica-ai/multica-backend
-    newTag: "v0.6.0" # TODO: replace with `digest: sha256:<...>` once Multica publishes signed images
+    newTag: "v0.3.29" # TODO: replace with `digest: sha256:<...>` once Multica publishes signed images
   - name: ghcr.io/multica-ai/multica-web
-    newTag: "v0.6.0" # TODO: same
+    newTag: "v0.3.31" # TODO: same
 
 commonLabels:
   app.kubernetes.io/part-of: uwv-platform

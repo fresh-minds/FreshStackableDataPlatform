@@ -34,6 +34,10 @@ controller:
     proxy-send-timeout: "300"
     # Whitelist-snippet directives die we expliciet nodig hebben.
     annotations-risk-level: "Critical"
+    # nginx defaults to one worker per CPU core (20 on this host). A config
+    # reload briefly runs old + new workers side by side, which pushed the
+    # 512Mi controller over its limit (OOMKilled on every ingress change).
+    worker-processes: "4"
 
   metrics:
     enabled: true

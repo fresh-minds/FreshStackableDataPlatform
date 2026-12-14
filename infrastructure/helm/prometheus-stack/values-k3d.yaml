@@ -32,6 +32,15 @@ alertmanager:
 
 prometheus:
   prometheusSpec:
+    # 2Gi (base values.yaml) is na weken TSDB/WAL-groei te krap — de pod
+    # werd continu ge-OOMkill'd (exit 137) tijdens WAL-replay. Deze
+    # machine heeft 121Gi; 6Gi geeft ruime marge.
+    resources:
+      requests:
+        cpu: 100m
+        memory: 1Gi
+      limits:
+        memory: 6Gi
     storageSpec:
       volumeClaimTemplate:
         spec:
