@@ -44,6 +44,8 @@ data:
     cookie_secure           = true
     cookie_httponly         = true
     cookie_samesite         = "none"
+    cookie_csrf_per_request = true
+    cookie_csrf_expire      = "5m"
     cookie_expire           = "8h"
     cookie_refresh          = "30m"
     cookie_domains          = ["multica.uwv-platform.local"]
