@@ -1,0 +1,84 @@
+# nao SSO bridge: turns the portal's Keycloak session (_portal cookie, scoped
+# to .eu-sovereigndataplatform.com) into a nao session, so people who opened
+# the portal don't log in to nao again. See sso-bridge/app/app.py.
+#
+# The ingress (ingress.yaml, nao-public) routes only `/`, `/login` and
+# `/api/auth/change-email` here; all other nao traffic goes straight to nao.
+#
+# Secret nao-sso-bridge (key bridge-secret) is created out of band:
+#   kubectl -n odap-platform create secret generic nao-sso-bridge \
+#     --from-literal=bridge-secret="$(openssl rand -hex 32)"
+# Rotating it is safe: the bridge re-derives passwords on the next login.
+apiVersion: v1
+kind: Service
+metadata:
+  name: nao-sso-bridge
+  namespace: odap-platform
+spec:
+  selector:
+    app.kubernetes.io/name: nao-sso-bridge
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nao-sso-bridge
+  namespace: odap-platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: nao-sso-bridge
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: nao-sso-bridge
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: bridge
+          image: odap/nao-sso-bridge:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: NAO_URL
+              value: http://nao.odap-platform.svc.cluster.local
+            - name: NAO_PUBLIC_ORIGIN
+              valueFrom:
+                configMapKeyRef: { name: nao, key: BETTER_AUTH_URL }
+            - name: NAO_DEFAULT_PROJECT_PATH
+              valueFrom:
+                configMapKeyRef: { name: nao, key: NAO_DEFAULT_PROJECT_PATH }
+            - name: PORTAL_USERINFO_URL
+              value: http://portal.odap-platform.svc.cluster.local/oauth2/userinfo
+            - name: DEFAULT_USER_ROLE
+              value: user
+            - name: DB_URI
+              valueFrom:
+                secretKeyRef: { name: nao, key: DB_URI }
+            - name: BRIDGE_SECRET
+              valueFrom:
+                secretKeyRef: { name: nao-sso-bridge, key: bridge-secret }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits:   { cpu: 500m, memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }

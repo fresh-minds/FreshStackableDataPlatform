@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: litellm
+  namespace: odap-platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: litellm
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: litellm
+    spec:
+      automountServiceAccountToken: false
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "2"
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: litellm
+          image: ghcr.io/berriai/litellm:v1.94.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - --config=/app/config.yaml
+            - --port=4000
+          ports:
+            - name: http
+              containerPort: 4000
+          envFrom:
+            - secretRef:
+                name: litellm
+          env:
+            - name: FORWARDED_ALLOW_IPS
+              value: "*"
+            - name: LITELLM_LOCAL_MODEL_COST_MAP
+              value: "True"
+            - name: PRISMA_OFFLINE_MODE
+              value: "true"
+            - name: TELEMETRY
+              value: "False"
+            - name: LANGFUSE_HOST
+              value: "http://langfuse:3000"
+          readinessProbe:
+            httpGet:
+              path: /health/liveliness
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /health/liveliness
+              port: http
+            initialDelaySeconds: 45
+            periodSeconds: 30
+            failureThreshold: 6
+          resources:
+            requests: { cpu: 200m, memory: 1Gi }
+            limits:   { cpu: 2000m, memory: 3Gi }
+          volumeMounts:
+            - name: litellm-config
+              mountPath: /app/config.yaml
+              subPath: config.yaml
+              readOnly: true
+      volumes:
+        - name: litellm-config
+          configMap:
+            name: litellm-config

@@ -1,0 +1,66 @@
+# Langfuse single sign-on: skip the "ODAP Keycloak" button.
+#
+# Langfuse has no setting to go straight to its only SSO provider, so on the
+# public host ingress-nginx answers with a tiny page instead of Langfuse:
+#   - always on /auth/sign-in (full page loads of the sign-in page), and
+#   - on page loads of /, /project/*, /organization/* and /setup when the
+#     browser has no Langfuse session cookie. Langfuse sends signed-out
+#     visitors to /auth/sign-in inside the browser, without a page load,
+#     so catching /auth/sign-in alone is not enough.
+# That page fetches a NextAuth CSRF token and POSTs to
+# /api/auth/signin/keycloak. People coming from the portal already have a
+# Keycloak session, so they land in Langfuse without any click.
+#
+# Escape hatches:
+#   /auth/sign-in?password=1  -> Langfuse's own sign-in page (local admin user)
+#   ?error=...                -> no auto-redirect (prevents loops); shows a retry link
+# The local host (langfuse.odap.local) is untouched.
+#
+# Keep the HTML free of single quotes and dollar signs: it sits inside an
+# nginx single-quoted string, where $ would be read as a variable.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: langfuse-public-autologin
+  namespace: odap-platform
+  annotations:
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      proxy_hide_header X-Frame-Options;
+      proxy_hide_header Content-Security-Policy;
+      add_header Content-Security-Policy "frame-ancestors 'self' https://platform.odap.local:8443 https://platform.eu-sovereigndataplatform.com" always;
+      default_type text/html;
+      set $lf_autologin "";
+      if ($http_cookie !~ "next-auth\.session-token") { set $lf_autologin "1"; }
+      if ($uri = /auth/sign-in) { set $lf_autologin "1"; }
+      if ($arg_password = "1") { set $lf_autologin ""; }
+      if ($lf_autologin = "1") {
+        return 200 '<!doctype html><html><head><meta charset="utf-8"><title>Signing in to Langfuse</title><meta name="robots" content="noindex"><style>body{font-family:system-ui,sans-serif;color:#334155;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}a{color:#2563eb}</style></head><body><div><p id="m">Signing in with ODAP Keycloak&hellip;</p><p id="l" hidden><a href="/auth/sign-in">Try again</a> &middot; <a href="/auth/sign-in?password=1">Sign in with a Langfuse password</a></p></div><script>(function(){var q=new URLSearchParams(location.search);function fail(t){document.getElementById("m").textContent=t;document.getElementById("l").hidden=false;}if(q.get("error")){fail("Sign-in with ODAP Keycloak did not work (" + q.get("error") + ").");return;}var t=location.pathname==="/auth/sign-in"?(q.get("targetPath")||q.get("callbackUrl")||"/"):location.pathname+location.search;try{var u=new URL(t,location.origin);t=u.origin===location.origin?u.pathname+u.search+u.hash:"/";}catch(e){t="/";}if(t.indexOf("/auth/")===0)t="/";fetch("/api/auth/csrf",{credentials:"same-origin"}).then(function(r){return r.json();}).then(function(d){var f=document.createElement("form");f.method="POST";f.action="/api/auth/signin/keycloak";[["csrfToken",d.csrfToken],["callbackUrl",location.origin+t]].forEach(function(p){var i=document.createElement("input");i.type="hidden";i.name=p[0];i.value=p[1];f.appendChild(i);});document.body.appendChild(f);f.submit();}).catch(function(){fail("Could not reach the Langfuse sign-in service.");});})();</script></body></html>';
+      }
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: ["langfuse.eu-sovereigndataplatform.com"]
+      secretName: langfuse-public-tls
+  rules:
+    - host: langfuse.eu-sovereigndataplatform.com
+      http:
+        paths:
+          - path: /auth/sign-in
+            pathType: Exact
+            backend: &langfuse
+              service:
+                name: langfuse
+                port:
+                  number: 3000
+          - path: /
+            pathType: Exact
+            backend: *langfuse
+          - path: /project
+            pathType: Prefix
+            backend: *langfuse
+          - path: /organization
+            pathType: Prefix
+            backend: *langfuse
+          - path: /setup
+            pathType: Exact
+            backend: *langfuse
