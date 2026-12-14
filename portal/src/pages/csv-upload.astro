@@ -18,6 +18,10 @@ import ShellLayout from '../layouts/ShellLayout.astro';
     <h1 class="up-title">Upload</h1>
     <p class="up-sub">Bestand → MinIO. Tabulair → optioneel Delta in bronze.</p>
 
+    <div class="up-readonly-banner" role="alert">
+      <strong>Alleen-lezen account (Demo Reader):</strong> uploaden en pipelines activeren zijn uitgeschakeld voor dit account.
+    </div>
+
     <label id="drop-zone" class="up-drop" for="file-input" data-state="idle">
       <input id="file-input" type="file" hidden />
       <span class="up-drop-title">Klik of sleep een bestand</span>
@@ -555,5 +559,21 @@ import ShellLayout from '../layouts/ShellLayout.astro';
       text-decoration: none;
     }
     .up-inline-link:hover { border-bottom-color: var(--ink-1); }
+
+    .up-readonly-banner {
+      display: none;
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line);
+      background: var(--bg-sunken);
+      color: var(--ink-2);
+      font-size: var(--text-meta);
+    }
+    :global(body[data-readonly="true"]) .up-readonly-banner { display: block; }
+    :global(body[data-readonly="true"]) #drop-zone,
+    :global(body[data-readonly="true"]) #convert {
+      pointer-events: none;
+      opacity: 0.45;
+    }
   </style>
 </ShellLayout>

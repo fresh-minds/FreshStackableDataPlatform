@@ -15,7 +15,8 @@ export type RoleId =
   | 'researcher'
   | 'data_steward'
   | 'data_engineer'
-  | 'platform_admin';
+  | 'platform_admin'
+  | 'platform_reader';
 
 export interface RoleMeta {
   id: RoleId;
@@ -40,6 +41,7 @@ export const roles: RoleMeta[] = [
   { id: 'data_steward',             displayName: 'Data-steward',             domain: 'Governance',         category: 'tech',     handleidingPath: 'handleidingen/data_steward/' },
   { id: 'data_engineer',            displayName: 'Data-engineer',            domain: 'Pipelines',          category: 'tech',     handleidingPath: 'handleidingen/data_engineer/' },
   { id: 'platform_admin',           displayName: 'Platform-admin',           domain: 'Cluster / security', category: 'tech',     handleidingPath: 'handleidingen/platform_admin/' },
+  { id: 'platform_reader',          displayName: 'Demo Reader (read-only)',  domain: 'Alle domeinen (read-only)', category: 'business', handleidingPath: 'handleidingen/data_steward/' },
 ];
 
 export interface RoleCapability {

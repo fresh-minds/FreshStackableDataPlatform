@@ -90,6 +90,10 @@
       {
         "name": "csv_uploader",
         "description": "Mag CSV-bestanden uploaden naar uwv-staging/incoming/ via de portal. Mapt op MinIO-policy 'csv-uploader'."
+      },
+      {
+        "name": "platform_reader",
+        "description": "Read-only demo/reader rol — kan alle dashboards, catalogs, pipelines, logs en buckets bekijken (PII/medisch/IBAN gemaskeerd), maar niets activeren of wijzigen."
       }
     ]
   },
@@ -312,6 +316,27 @@
       "realmRoles": [
         "proactief_dienstverlener"
       ]
+    },
+    {
+      "username": "demo",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Reader",
+      "email": "demo@uwv-platform.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "platform_reader"
+      ],
+      "attributes": {
+        "policy": ["readonly"]
+      }
     },
     {
       "username": "service-account-om-access-bridge",

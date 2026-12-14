@@ -319,9 +319,102 @@ data:
         ensure_admin_role_in_db([
             "platform.admin",
         ])
+        ensure_reader_role_in_db()
 
         log("Init voltooid.")
         return 0
+
+
+    def ensure_reader_role_in_db():
+        """Maak/sync de read-only 'Reader'-rol in Superset's Postgres.
+
+        Kopieert read-rechten van Gamma + read-only SQL Lab + all_datasource_access
+        + all_database_access, maar stript alle schrijf-/verwijderrechten op
+        dashboards, charts, datasets, databases, saved queries, tags en reports.
+        """
+        import os, urllib.parse  # noqa: PLC0415
+        try:
+            import psycopg2  # noqa: PLC0415
+        except ImportError:
+            log("  psycopg2 niet beschikbaar → Reader-rol skip")
+            return
+
+        uri = os.environ.get("SUPERSET_DB_URI", "")
+        if not uri:
+            return
+        u = urllib.parse.urlparse(uri.replace("+psycopg2", ""))
+        try:
+            conn = psycopg2.connect(host=u.hostname, port=u.port or 5432,
+                                    user=u.username, password=u.password,
+                                    dbname=u.path.lstrip("/"))
+        except Exception as exc:
+            log(f"  reader-role connect failed: {exc}")
+            return
+
+        try:
+            with conn, conn.cursor() as cur:
+                cur.execute("SELECT id FROM ab_role WHERE name = 'Reader'")
+                row = cur.fetchone()
+                if row is None:
+                    cur.execute(
+                        "INSERT INTO ab_role (id, name) "
+                        "VALUES (COALESCE((SELECT MAX(id) FROM ab_role), 0) + 1, 'Reader') "
+                        "RETURNING id"
+                    )
+                    reader_role_id = cur.fetchone()[0]
+                else:
+                    reader_role_id = row[0]
+
+                # Verzamel read-only permissions uit Gamma + sql_lab + all_datasource/database_access.
+                # Filter alle write/delete-permissies op opgeslagen objecten weg;
+                # DashboardFilterStateRestApi / ExploreFormDataRestApi blijven alleen
+                # als ze nodig zijn voor interactieve dashboard-filters (geen opslag).
+                cur.execute("""
+                    WITH desired AS (
+                        SELECT DISTINCT pv.id AS pvid
+                        FROM ab_permission_view pv
+                        JOIN ab_permission p ON p.id = pv.permission_id
+                        JOIN ab_view_menu vm ON vm.id = pv.view_menu_id
+                        WHERE (
+                            pv.id IN (
+                                SELECT pvr.permission_view_id
+                                FROM ab_permission_view_role pvr
+                                JOIN ab_role r ON r.id = pvr.role_id
+                                WHERE r.name IN ('Gamma', 'sql_lab')
+                            )
+                            OR (p.name = 'all_datasource_access' AND vm.name = 'all_datasource_access')
+                            OR (p.name = 'all_database_access' AND vm.name = 'all_database_access')
+                        )
+                        AND NOT (
+                            p.name IN ('can_write', 'can_delete', 'can_add', 'can_edit')
+                            AND vm.name NOT IN (
+                                'DashboardFilterStateRestApi',
+                                'DashboardPermalinkRestApi',
+                                'ExploreFormDataRestApi',
+                                'ExplorePermalinkRestApi',
+                                'TabStateView'
+                            )
+                        )
+                    )
+                    SELECT pvid FROM desired
+                """)
+                pv_ids = [r[0] for r in cur.fetchall()]
+                cur.execute(
+                    "DELETE FROM ab_permission_view_role WHERE role_id = %s",
+                    (reader_role_id,),
+                )
+                cur.execute("SELECT COALESCE(MAX(id), 0) FROM ab_permission_view_role")
+                next_id = cur.fetchone()[0] + 1
+                for pvid in pv_ids:
+                    cur.execute(
+                        "INSERT INTO ab_permission_view_role (id, permission_view_id, role_id) "
+                        "VALUES (%s, %s, %s)",
+                        (next_id, pvid, reader_role_id),
+                    )
+                    next_id += 1
+                log(f"  ✓ Reader-rol gesynced ({len(pv_ids)} read-only permissies)")
+        finally:
+            conn.close()
 
 
     def ensure_admin_role_in_db(usernames):

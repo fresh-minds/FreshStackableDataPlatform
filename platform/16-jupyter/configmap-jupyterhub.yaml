@@ -78,7 +78,15 @@ data:
 
     # Stash the access token so the spawner can hand it to single-user envs.
     async def auth_state_to_env(spawner):
+        from tornado.web import HTTPError
         auth_state = await spawner.user.get_auth_state() or {}
+        oauth_user = auth_state.get("oauth_user") or {}
+        roles = set(oauth_user.get("roles") or [])
+        if spawner.user.name == "demo" or ("platform_reader" in roles and "platform_admin" not in roles):
+            raise HTTPError(
+                403,
+                "Read-only demo accounts cannot spawn Jupyter notebook servers.",
+            )
         token = auth_state.get("access_token", "")
         # ``spawner.environment`` is templatable but ``$``-substituted before
         # being passed to the pod, so we keep the value here and merge in

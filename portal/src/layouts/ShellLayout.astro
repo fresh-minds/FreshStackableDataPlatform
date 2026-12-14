@@ -416,20 +416,20 @@ const userInitial = (userName.trim().charAt(0) || '?').toUpperCase();
               <span class="topbarv2-item-icon" data-color="query">SQL</span>
               <span class="topbarv2-item-text"><b>SQL query</b><em>Open Superset SQLLab</em></span>
             </a>
-            <a class="topbarv2-item" href="/embed/jupyter/?path=/lab/">
+            <a class="topbarv2-item" href="/embed/jupyter/?path=/lab/" data-write-only>
               <span class="topbarv2-item-icon" data-color="notebook">NB</span>
               <span class="topbarv2-item-text"><b>Notebook</b><em>Nieuw in Jupyter</em></span>
             </a>
-            <a class="topbarv2-item" href="/embed/superset/?path=/dashboard/list/">
+            <a class="topbarv2-item" href="/embed/superset/?path=/dashboard/list/" data-write-only>
               <span class="topbarv2-item-icon" data-color="dashboard">DSH</span>
               <span class="topbarv2-item-text"><b>Dashboard</b><em>Superset chart + dashboard</em></span>
             </a>
-            <a class="topbarv2-item" href="/csv-upload/">
+            <a class="topbarv2-item" href="/csv-upload/" data-write-only>
               <span class="topbarv2-item-icon" data-color="table">CSV</span>
               <span class="topbarv2-item-text"><b>CSV upload</b><em>Bron toevoegen via MinIO</em></span>
             </a>
-            <hr class="topbarv2-sep" />
-            <a class="topbarv2-item" href="/access-request/">
+            <hr class="topbarv2-sep" data-write-only />
+            <a class="topbarv2-item" href="/access-request/" data-write-only>
               <span class="topbarv2-item-icon" data-color="admin">+A</span>
               <span class="topbarv2-item-text"><b>Toegang aanvragen</b><em>Catalog of schema</em></span>
             </a>
@@ -668,6 +668,7 @@ const userInitial = (userName.trim().charAt(0) || '?').toUpperCase();
         data_steward:             { label: 'Data Steward',    initials: 'DS', color: 'var(--persona-steward)' },
         researcher:               { label: 'Researcher',      initials: 'R',  color: 'var(--persona-scientist)' },
         platform_admin:           { label: 'Platform Admin',  initials: 'PA', color: 'var(--persona-admin)' },
+        platform_reader:          { label: 'Demo Reader',     initials: 'RO', color: 'var(--accent-info)' },
         wia_beoordelaar:          { label: 'WIA-beoordelaar', initials: 'W',  color: 'var(--accent-info)' },
         ww_handhaver:             { label: 'WW-handhaver',    initials: 'W',  color: 'var(--accent-info)' },
         wajong_arbeidsdeskundige: { label: 'Wajong AD',       initials: 'WA', color: 'var(--accent-info)' },
@@ -729,6 +730,12 @@ const userInitial = (userName.trim().charAt(0) || '?').toUpperCase();
           }
           if (personaLabel) personaLabel.textContent = p.label;
         }
+
+        const isReadOnly = role === 'platform_reader';
+        document.body.dataset.readonly = isReadOnly ? 'true' : 'false';
+        document.querySelectorAll<HTMLElement>('[data-write-only]').forEach((el) => {
+          el.hidden = isReadOnly;
+        });
       }
 
       // ───────────────────────────────────────────────────

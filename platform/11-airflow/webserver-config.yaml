@@ -82,6 +82,7 @@ data:
         "platform_admin": ["Admin"],
         "data_engineer": ["Op"],
         "data_steward": ["User"],
+        "platform_reader": ["Viewer"],
     }
 
     # Stackable hashed de AuthenticationClass-config naar deze env-var-

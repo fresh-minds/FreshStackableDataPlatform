@@ -67,6 +67,13 @@ user_roles := ["nao_agent"] if {
 	count(object.get(input.context.identity, "groups", [])) == 0
 }
 
+# Read-only demo reader account fallback when Trino receives username without
+# OIDC groups (e.g. direct X-Trino-User: demo). Mirrors the bindings above.
+user_roles := ["platform_reader"] if {
+	input.context.identity.user == "demo"
+	count(object.get(input.context.identity, "groups", [])) == 0
+}
+
 default user_roles := []
 
 # Purpose komt via Trino's `extraCredentials` (HTTP-header X-Trino-Extra-Credential).

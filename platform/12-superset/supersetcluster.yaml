@@ -69,7 +69,7 @@ spec:
         # user_info, en FAB matcht ze tegen deze mapping bij elke login
         # (AUTH_ROLES_SYNC_AT_LOGIN=True is al impliciet gezet door de
         # Stackable-operator vanuit syncRolesAt: Login).
-        AUTH_ROLES_MAPPING: '{"platform_admin": ["Admin"]}'
+        AUTH_ROLES_MAPPING: '{"platform_admin": ["Admin"], "platform_reader": ["Reader"]}'
     envOverrides:
       # Pad naar uwv-platform-CA bundle (zie podOverrides volume mount).
       # Python's requests-lib (gebruikt door Authlib voor OAuth token-

@@ -52,6 +52,9 @@ const sampleAssets = [
   </section>
 
   <section class="ar-form-wrap">
+    <div class="ar-readonly-banner" role="alert">
+      <strong>Alleen-lezen account (Demo Reader):</strong> toegangsaanvragen indienen is uitgeschakeld voor dit account.
+    </div>
     <form id="ar-form" class="ar-form" autocomplete="off">
       <div class="ar-row">
         <label for="ar-asset">Welke dataset?</label>
@@ -268,5 +271,21 @@ const sampleAssets = [
     .ar-meta dt { color: var(--ink-2); }
     .ar-meta dd { margin: 0; }
     .ar-next { font-size: 0.9rem; margin: 0.5rem 0 0; }
+
+    .ar-readonly-banner {
+      display: none;
+      margin-bottom: 1rem;
+      padding: 0.85rem 1rem;
+      border-radius: 6px;
+      border: 1px solid var(--line, #d4d4d8);
+      background: var(--bg-soft, #f4f4f5);
+      color: var(--ink-2, #555);
+      font-size: 0.9rem;
+    }
+    :global(body[data-readonly="true"]) .ar-readonly-banner { display: block; }
+    :global(body[data-readonly="true"]) #ar-form {
+      pointer-events: none;
+      opacity: 0.45;
+    }
   </style>
 </ShellLayout>

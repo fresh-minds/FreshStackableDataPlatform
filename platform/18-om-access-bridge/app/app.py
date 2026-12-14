@@ -627,7 +627,7 @@ async def health() -> dict[str, Any]:
 
 
 @app.post("/api/request")
-async def create_access_request(body: AccessRequestBody) -> dict[str, Any]:
+async def create_access_request(body: AccessRequestBody, request: Request) -> dict[str, Any]:
     """Maakt een access-request Task aan op een Trino-asset in OpenMetadata.
 
     De portal POST hier wanneer een gebruiker het access-request-formulier
@@ -635,6 +635,23 @@ async def create_access_request(body: AccessRequestBody) -> dict[str, Any]:
     "Request Access" in de message zodat de bestaande webhook-flow na
     approval een grant uitvoert.
     """
+    caller_user = request.headers.get("x-auth-request-user", "").strip().lower()
+    caller_email = request.headers.get("x-auth-request-email", "").strip().lower()
+    caller_groups = {
+        g.strip().lower()
+        for g in request.headers.get("x-auth-request-groups", "").split(",")
+        if g.strip()
+    }
+    if (
+        caller_user == "demo"
+        or caller_email.startswith("demo@")
+        or body.requester.strip().lower() == "demo"
+        or ("platform_reader" in caller_groups and "platform_admin" not in caller_groups)
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Read-only reader account cannot submit access requests",
+        )
     if not OM_ADMIN_TOKEN:
         raise HTTPException(
             status_code=500, detail="OM_ADMIN_TOKEN niet geconfigureerd in bridge"

@@ -482,6 +482,7 @@ export const components: PlatformComponent[] = [
 ];
 
 export function componentsForRole(role: string): PlatformComponent[] {
+  if (role === 'platform_reader') return components;
   return components.filter(
     (c) => c.rolesUsing.includes('*') || c.rolesUsing.includes(role),
   );

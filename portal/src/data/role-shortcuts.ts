@@ -101,4 +101,14 @@ export const shortcuts: Record<RoleId, Shortcut[]> = {
     { title: 'OpenSearch Dashboards', hint: 'Discover op uwv-logs-* — audit + applicatie-logs', component: 'opensearch', href: 'https://opensearch.uwv-platform.local:8443/app/data-explorer/discover' },
     { title: 'Break-glass procedure', hint: 'Alleen in nood; alles wordt gelogd', component: 'opa', href: 'docs/runbook.md' },
   ],
+  platform_reader: [
+    { title: 'Superset dashboards', hint: 'Alle dashboards bekijken (alleen-lezen)', component: 'superset', href: 'https://superset.uwv-platform.local:8443/dashboard/list/' },
+    { title: 'SQL Lab (alleen-lezen)', hint: 'SELECT-queries op bronze/silver/gold (PII gemaskeerd)', component: 'superset', href: 'https://superset.uwv-platform.local:8443/sqllab/' },
+    { title: 'OpenMetadata catalog', hint: 'Tabellen, lineage, glossary en datakwaliteit bekijken', component: 'openmetadata', href: 'https://openmetadata.uwv-platform.local:8443/explore' },
+    { title: 'dbt docs — modellen & lineage', hint: 'Statische documentatie en lineage-graaf', component: 'dbt-docs', href: '/dbt-docs.html' },
+    { title: 'Airflow DAGs (Viewer)', hint: 'Pipelines, runs en logs bekijken (geen triggers)', component: 'airflow', href: 'https://airflow.uwv-platform.local:8443' },
+    { title: 'MinIO buckets (alleen-lezen)', hint: 'Object store bladeren zonder upload/delete', component: 'minio', href: '/go/minio/' },
+    { title: 'Grafana dashboards (Viewer)', hint: 'Metrics en logs bekijken (alleen-lezen)', component: 'grafana', href: '/embed/grafana/' },
+    { title: 'OpenSearch logs', hint: 'Platform- en audit-logs doorzoeken', component: 'opensearch', href: 'https://opensearch.uwv-platform.local:8443/app/data-explorer/discover' },
+  ],
 };

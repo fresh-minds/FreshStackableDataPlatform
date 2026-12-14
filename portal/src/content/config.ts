@@ -18,6 +18,7 @@ const roleIds = [
   'data_steward',
   'data_engineer',
   'platform_admin',
+  'platform_reader',
 ] as const;
 
 const levels = ['foundation', 'practitioner', 'expert'] as const;
