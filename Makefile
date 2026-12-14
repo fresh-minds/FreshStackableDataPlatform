@@ -304,6 +304,10 @@ forward: ## Start kubectl port-forwards voor UI's (zie scripts)
 trust-ca: ## Importeer ~/.config/uwv-platform/ca/tls.crt in de macOS System Keychain (idempotent, eenmalig per machine)
 	@bash scripts/trust-ca.sh
 
+.PHONY: freshminds-publish
+freshminds-publish: ## Publiceer lokale k3d op *.freshminds.freshstackable.com via Tailscale (zie infrastructure/freshminds/)
+	@bash scripts/freshminds-publish.sh
+
 ##@ AKS (Azure)
 
 .PHONY: aks-up

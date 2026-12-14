@@ -1,0 +1,53 @@
+# Wildcard certificates for *.freshminds.freshstackable.com — one per
+# namespace that carries public-facing Ingresses (TLS secrets are
+# namespace-scoped, so the same wildcard is issued into each).
+#
+# Why wildcards instead of per-service certs (the stackit pattern):
+# DNS-01 (see cluster-issuer.yaml) allows them, and a new service ingress
+# is then covered with zero extra ACME traffic — scripts/freshminds-publish.sh
+# clones ingresses dynamically, so the cert set must not depend on the
+# service list.
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: freshminds-wildcard-tls
+  namespace: uwv-auth
+spec:
+  secretName: freshminds-wildcard-tls
+  issuerRef: { name: letsencrypt-freshminds, kind: ClusterIssuer }
+  commonName: "*.freshminds.freshstackable.com"
+  dnsNames: ["*.freshminds.freshstackable.com"]
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: freshminds-wildcard-tls
+  namespace: uwv-platform
+spec:
+  secretName: freshminds-wildcard-tls
+  issuerRef: { name: letsencrypt-freshminds, kind: ClusterIssuer }
+  commonName: "*.freshminds.freshstackable.com"
+  dnsNames: ["*.freshminds.freshstackable.com"]
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: freshminds-wildcard-tls
+  namespace: uwv-meta
+spec:
+  secretName: freshminds-wildcard-tls
+  issuerRef: { name: letsencrypt-freshminds, kind: ClusterIssuer }
+  commonName: "*.freshminds.freshstackable.com"
+  dnsNames: ["*.freshminds.freshstackable.com"]
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: freshminds-wildcard-tls
+  namespace: uwv-monitoring
+spec:
+  secretName: freshminds-wildcard-tls
+  issuerRef: { name: letsencrypt-freshminds, kind: ClusterIssuer }
+  commonName: "*.freshminds.freshstackable.com"
+  dnsNames: ["*.freshminds.freshstackable.com"]

@@ -261,13 +261,16 @@ const trackHref = deepLink
   // *.uwv-platform.local:8443 host te laden.
   (function () {
     const host = window.location.hostname;
-    const CLOUD_TLDS = ['eu-sovereigndataplatform.com', 'freshstackable.com'];
+    // freshminds vóór freshstackable: suffix-match pakt de eerste hit.
+    const CLOUD_TLDS = ['freshminds.freshstackable.com', 'eu-sovereigndataplatform.com', 'freshstackable.com'];
     let targetTld: string | null = null;
     for (const t of CLOUD_TLDS) {
       if (host === t || host.endsWith('.' + t)) { targetTld = t; break; }
     }
     if (!targetTld) return;
-    const KEEP_LOCAL = ['multica', 'nanitics', 'nao'];
+    // freshminds kloont álle ingresses — geen KEEP_LOCAL-uitzonderingen daar.
+    const KEEP_LOCAL = targetTld === 'freshminds.freshstackable.com'
+      ? [] : ['multica', 'nanitics', 'nao'];
 
     function rewriteHref(href: string): string {
       const m = href.match(/:\/\/([a-z0-9-]+)\.uwv-platform\.local(:8443)?/);

@@ -70,6 +70,24 @@ const TYPE_GROUP: Record<CmdkType, string> = {
 // Order groups consistently, regardless of CMDK_DATA insertion order.
 const TYPE_ORDER: CmdkType[] = ['dashboard', 'dag', 'table', 'notebook', 'query', 'pipeline'];
 
+// TLD-rewrite voor JS-navigatie (Enter in de palette): ShellLayout's
+// anchor-rewrite ziet alleen <a href> in de DOM, dus `window.location.href =`
+// zou anders de rauwe *.uwv-platform.local:8443-URL uit de data-files
+// gebruiken — onbereikbaar op cloud-hosts. Zelfde logica als ShellLayout;
+// freshminds vóór freshstackable (suffix-match pakt de eerste hit).
+function cloudHref(href: string): string {
+  const host = window.location.hostname;
+  const TLDS = ['freshminds.freshstackable.com', 'eu-sovereigndataplatform.com', 'freshstackable.com'];
+  const tld = TLDS.find((t) => host === t || host.endsWith('.' + t));
+  if (!tld) return href;
+  const m = href.match(/:\/\/([a-z0-9-]+)\.uwv-platform\.local(:8443)?/);
+  // freshminds kloont álle ingresses — geen keep-local-uitzonderingen daar.
+  if (m && tld !== 'freshminds.freshstackable.com' && ['multica', 'nanitics', 'nao'].includes(m[1])) {
+    return href;
+  }
+  return href.replace(/:\/\/([a-z0-9-]+)\.uwv-platform\.local(:8443)?/g, '://$1.' + tld);
+}
+
 export default function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -197,7 +215,7 @@ export default function CommandPalette() {
         const target = flat[selected];
         if (target) {
           e.preventDefault();
-          window.location.href = target.href;
+          window.location.href = cloudHref(target.href);
         }
       }
     }

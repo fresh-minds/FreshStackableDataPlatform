@@ -277,7 +277,9 @@ const userInitial = (userName.trim().charAt(0) || '?').toUpperCase();
       (function () {
         var host = window.location.hostname;
 
-        var CLOUD_TLDS = ['eu-sovereigndataplatform.com', 'freshstackable.com'];
+        // freshminds vóór freshstackable: suffix-match pakt de eerste hit,
+        // en *.freshminds.freshstackable.com eindigt óók op .freshstackable.com.
+        var CLOUD_TLDS = ['freshminds.freshstackable.com', 'eu-sovereigndataplatform.com', 'freshstackable.com'];
         var targetTld = null;
         for (var t = 0; t < CLOUD_TLDS.length; t++) {
           if (host === CLOUD_TLDS[t] || host.endsWith('.' + CLOUD_TLDS[t])) {
@@ -287,7 +289,10 @@ const userInitial = (userName.trim().charAt(0) || '?').toUpperCase();
         if (!targetTld) return;
 
         // Subdomains that DON'T have a public cloud counterpart.
-        var KEEP_LOCAL = ['multica', 'nanitics', 'nao'];
+        // freshminds kloont álle ingresses (scripts/freshminds-publish.sh),
+        // dus daar bestaat elk subdomein wél.
+        var KEEP_LOCAL = targetTld === 'freshminds.freshstackable.com'
+          ? [] : ['multica', 'nanitics', 'nao'];
 
         function rewriteHref(href) {
           var m = href.match(/:\/\/([a-z0-9-]+)\.uwv-platform\.local(:8443)?/);
@@ -747,6 +752,8 @@ const userInitial = (userName.trim().charAt(0) || '?').toUpperCase();
         let port = ':8443';
         if (host.endsWith('.eu-sovereigndataplatform.com')) {
           tld = 'eu-sovereigndataplatform.com'; port = '';
+        } else if (host.endsWith('.freshminds.freshstackable.com')) {
+          tld = 'freshminds.freshstackable.com'; port = '';
         } else if (host.endsWith('.freshstackable.com')) {
           tld = 'freshstackable.com'; port = '';
         }

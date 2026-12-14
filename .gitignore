@@ -91,6 +91,7 @@ infrastructure/stackit/terraform/kubeconfig.yaml
 
 # Azure SP credentials
 scripts/azure/env.sh
+scripts/freshminds/env.sh
 
 # Azure App Service Domain contact info (contains PII)
 *-contact.json
