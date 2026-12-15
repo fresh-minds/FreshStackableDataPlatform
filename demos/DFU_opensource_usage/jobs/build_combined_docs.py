@@ -40,6 +40,10 @@ for key in MERGE_KEYS:
 platform_project = platform["metadata"].get("project_name", "odap_data_platform")
 n_platform = sum(1 for k in platform["nodes"] if k.startswith("model."))
 n_dfu = sum(1 for k in dfu["nodes"] if k.startswith("model."))
+platform_what = (
+    "The platform's use-case pipelines (bronze → silver → gold)" if n_platform
+    else "Platform project skeleton — shared macros only, no use-case models yet"
+)
 
 overview = f"""
 # ODAP data platform — dbt documentation
@@ -48,7 +52,7 @@ This site combines **two dbt projects** in one catalog and one lineage graph:
 
 | Project | Models | What |
 |---|---|---|
-| `{platform_project}` | {n_platform} | The platform's use-case pipelines (bronze → silver → gold) |
+| `{platform_project}` | {n_platform} | {platform_what} |
 | `dfu_opensource_usage` | {n_dfu} | **Demo DFU_opensource_usage** — the rise of open source in Europe (real data: GitHub Innovation Graph) |
 
 ### See the DFU lineage

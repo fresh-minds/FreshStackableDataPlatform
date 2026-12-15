@@ -13,7 +13,6 @@ Two Trino databases are configured — **always specify `database_id`** when cal
      - `dfu_opensource_usage_gold.mart_oss_country_growth`: Country growth rankings and cumulative deltas.
      - `dfu_opensource_usage_gold.mart_oss_language_trends_eu`: Programming language trends across Europe.
      - `dfu_opensource_usage_gold.mart_oss_license_mix_eu`: Open-source license mix across Europe.
-   - Schema `demo`: `demo.finance_expense`, `demo.person_created`, `demo.service_request_application`.
 2. **`database_id: "trino-silver"`** (Trino `silver` catalog):
    - Schema `dfu_opensource_usage_silver`: `dfu_european_countries`, `int_country_quarter_activity`, `stg_github_*`.
 

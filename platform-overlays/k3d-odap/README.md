@@ -38,7 +38,7 @@ Browser / ODAP Portal (/embed/{nao,litellm,langfuse}/)
 | `21-nao/` | `nao` analytics chat server (`getnao/nao:0.4.11`), dedicated Postgres, `oauth2-proxy`, ingresses, and seeded Trino + LiteLLM context (`context/nao_config.yaml`, `context/RULES.md`). |
 | `22-litellm/` | LiteLLM proxy + Admin UI (`/ui`), dedicated Postgres, `Service/ollama` endpoint bridge to GPU `odap-ollama`, `oauth2-proxy`, and ingresses. |
 | `23-langfuse/` | Full Langfuse v3 stack (`langfuse-web`, `langfuse-worker`, Postgres, ClickHouse, Redis, MinIO S3 event/media storage, native Keycloak OIDC). |
-| `portal-patch/` | Non-destructive multi-stage Docker build on top of `odap/portal:public-20261020-no-recents` adding `/embed/{nao,litellm,langfuse}/`, sidebar **AI & Agents** section, `+ New → Ask nao`, and homepage tiles; removes the Trino tile (`/go/trino/` → Superset) and the Multica/Nanitics pages. Live tag: `odap/portal:public-20261213-cleanup`. |
+| `portal-patch/` | Non-destructive multi-stage Docker build on top of `odap/portal:public-20261020-no-recents` adding `/embed/{nao,litellm,langfuse}/`, sidebar **AI & Agents** section, `+ New → Ask nao`, and homepage tiles; removes the Trino tile (`/go/trino/` → Superset), the Multica/Nanitics pages, the six business personas (handbooks, Academy tracks, `/me` data) and Power BI (`/embed/powerbi/` → Superset). Live tag: `odap/portal:public-20261215-no-usecases`. |
 | `coredns/pin-upstreams.sh` | Pins CoreDNS to fixed public resolvers (see below). |
 
 ## Re-apply Commands
@@ -113,9 +113,9 @@ instead of looping.
 ## Portal image (`portal-patch/`)
 
 ```bash
-docker build -t odap/portal:public-20261213-cleanup platform-overlays/k3d-odap/portal-patch
-k3d image import odap/portal:public-20261213-cleanup -c odap-platform
-kubectl -n odap-platform set image deploy/portal portal-web=odap/portal:public-20261213-cleanup
+docker build -t odap/portal:public-20261215-no-usecases platform-overlays/k3d-odap/portal-patch
+k3d image import odap/portal:public-20261215-no-usecases -c odap-platform
+kubectl -n odap-platform set image deploy/portal portal-web=odap/portal:public-20261215-no-usecases
 ```
 
 ## Pinned CoreDNS upstreams (`coredns/pin-upstreams.sh`)

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Surgically adds nao, LiteLLM, and Langfuse embed pages, sidebar rail links,
 +New shortcut, and homepage tiles to the live ODAP Portal static bundle, and
-removes the Trino tile and the Multica/Nanitics pages."""
+removes the Trino tile, the Multica/Nanitics pages, the business personas and
+Power BI."""
 
+import json
 import os
 import pathlib
 import re
@@ -208,6 +210,157 @@ for path in list(ROOT.rglob("*.html")) + list(ROOT.rglob("*.js")):
     txt = txt.replace('"minio","multica","nifi"', '"minio","nifi"')                   # CommandPalette services
     if txt != orig:
         path.write_text(txt, encoding="utf-8")
+
+
+# 6. Remove the business personas and Power BI (2026-12-15).
+#    The platform keeps only the technical roles (data_steward, data_engineer,
+#    platform_admin); the UWV example use cases and their personas are gone,
+#    and Power BI was only used by those use cases. Mirrors the ODAP source
+#    cleanup on branch chore/remove-use-cases.
+PERSONAS = {"claims_analyst", "fraud_analyst", "marketing_analyst",
+            "finance_analyst", "operations_manager", "researcher"}
+
+for role in PERSONAS:
+    shutil.rmtree(ROOT / "handbooks" / role, ignore_errors=True)
+    shutil.rmtree(ROOT / "learn" / role, ignore_errors=True)
+shutil.rmtree(ROOT / "embed" / "powerbi", ignore_errors=True)
+(ROOT / "icons/brand/powerbi.svg").unlink(missing_ok=True)
+for d in ("embed/powerbi", "go/powerbi"):
+    (ROOT / d).mkdir(parents=True, exist_ok=True)
+    (ROOT / d / "index.html").write_text(
+        REDIRECT.format(to="/embed/superset/", label="Open Superset"), encoding="utf-8")
+
+
+def rewrite_json_script(path, script_id, fn):
+    """Parse the JSON in <script id=...>, transform it, and write it back."""
+    txt = path.read_text(encoding="utf-8")
+    m = re.search(r'(<script[^>]*id="%s"[^>]*>)(.*?)(</script>)' % script_id, txt, re.S)
+    assert m, f"{script_id} not found in {path}"
+    data = fn(json.loads(m.group(2)))
+    body = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    path.write_text(txt[:m.start(2)] + body + txt[m.end(2):], encoding="utf-8")
+
+
+rewrite_json_script(ROOT / "learn/me/index.html", "learn-me-data",
+                    lambda d: [x for x in d if x.get("role") not in PERSONAS])
+rewrite_json_script(ROOT / "learn/cert/index.html", "cert-roles",
+                    lambda d: [x for x in d if x.get("id") not in PERSONAS])
+
+UC_SHORTCUTS = ("slug:dq-overview", "slug:dq-violations-detail")
+
+
+def clean_me_data(d):
+    d["roles"] = [r for r in d["roles"] if r["id"] not in PERSONAS]
+    d["components"] = [c for c in d["components"] if c["id"] != "powerbi"]
+    for c in d["components"]:
+        if isinstance(c.get("rolesUsing"), list):
+            c["rolesUsing"] = [r for r in c["rolesUsing"] if r not in PERSONAS]
+    d["shortcuts"] = {k: [s for s in v if not any(u in s.get("href", "") for u in UC_SHORTCUTS)]
+                      for k, v in d["shortcuts"].items() if k not in PERSONAS}
+    d["capabilities"] = {k: v for k, v in d["capabilities"].items() if k not in PERSONAS}
+    return d
+
+
+rewrite_json_script(ROOT / "me/index.html", "me-data", clean_me_data)
+
+# Academy index: the "End users" section only held the business tracks.
+learn_idx = ROOT / "learn/index.html"
+txt = learn_idx.read_text(encoding="utf-8")
+END_USERS = re.compile(
+    r'<section class="panel"[^>]*> <h2[^>]*>End users</h2>.*?</section>\s*', re.S)
+txt, n = END_USERS.subn("", txt)
+assert n == 1, f"expected one End users section, found {n}"
+learn_idx.write_text(txt, encoding="utf-8")
+
+# Power BI: rail entries on every page, the homepage tile and EMBED_MAP.
+PBI_SUBLINK = re.compile(r'<a class="rail-sublink" href="/embed/powerbi/".*?</a>\s*', re.S)
+PBI_RAIL = re.compile(r'<a class="(rail-link[^"]*)" href="/embed/powerbi/"([^>]*?) aria-label="Power BI \(unavailable\)">')
+PBI_TILE = re.compile(r'<a class="v2-tile" href="/embed/powerbi/".*?</a>\s*', re.S)
+pbi_count = 0
+for path in ROOT.rglob("*.html"):
+    if path.parent.name == "powerbi":
+        continue
+    txt = path.read_text(encoding="utf-8")
+    orig = txt
+    txt = PBI_SUBLINK.sub("", txt)
+    txt = PBI_RAIL.sub(r'<a class="\1" href="/embed/superset/"\2>', txt)
+    txt = PBI_TILE.sub("", txt)
+    # Academy prerequisite links pointed at /learn/<role>/foundation-1/, but the
+    # pages live at /learn/<role>/01-foundation/ (already broken upstream).
+    txt = re.sub(r'href="/learn/([a-z_]+)/(foundation|practitioner|expert)-(\d)/"',
+                 r'href="/learn/\1/0\3-\2/"', txt)
+    txt = re.sub(r"\n\s*'powerbi': 'powerbi',", "", txt)
+    if txt != orig:
+        path.write_text(txt, encoding="utf-8")
+        pbi_count += 1
+
+# Prose that named the removed personas or use cases.
+PROSE = {
+    "docs/access-request-guide/index.html": [
+        ("claims_analyst</code>, <code>marketing_analyst</code>, <code>researcher</code>",
+         "data_steward</code>, <code>data_engineer</code>"),
+        ("uc11_customer_journey.mart_uc11_journey_events", "sales.mart_orders_daily"),
+        ("uc11_customer_journey", "sales"),
+        ("uc05_customer_360", "sales"),
+        ("bv. <code>researcher</code>, <code>finance.analyst</code>", "bv. <code>data.engineer</code>"),
+        ("Researcher wil naar UC-11 customer journey-mart", "Analist wil naar een gold-mart"),
+        ("researcher-wil-naar-uc-11-customer-journey-mart", "analist-wil-naar-een-gold-mart"),
+        ("Requester:  researcher", "Requester:  jane.doe"),
+        ("Requester:  finance.analyst", "Requester:  data.engineer"),
+        ("UC-11 funnel-analyse", "Funnel-analyse"),
+        (" of <code>uc11_*</code> tabel", " tabel"),
+        ("Finance Analyst wil bronze-data", "Data-engineer wil bronze-data"),
+        ("voorbeeld-2--finance-analyst-wil", "voorbeeld-2--data-engineer-wil"),
+        ("trino.bronze.policies.holders", "trino.bronze.sales.orders"),
+        ("data_access:bronze.demo", "data_access:bronze.sales"),
+    ],
+    "access-request/index.html": [
+        ('placeholder="trino.gold.uc11_customer_journey.mart_uc11_journey_events"',
+         'placeholder="trino.gold.&lt;schema&gt;.&lt;table&gt;"'),
+        ('placeholder="bv. claims.analyst"', 'placeholder="bv. data.engineer"'),
+        (" (UC-05)", ""), (" (UC-04, UC-07)", ""), (" (UC-06)", ""), (" (UC-08)", ""),
+        ("(UC-09, sandbox-zone)", "(sandbox-zone)"),
+    ],
+    "learn/platform_admin/02-practitioner/index.html": [
+        ("uc01_claims_funnel", "sales"),
+        ("uc06_cost_forecast", "finance"),
+    ],
+    "handbooks/data_engineer/index.html": [
+        ("Alleen domein-rollen / researcher", "Alleen via een data-access-grant"),
+    ],
+    "handbooks/data_steward/index.html": [
+        ("Sensitive-queries van Claims Analystn te reviewen", "Sensitive-queries te reviewen"),
+        ("Niet jouw doel — alleen Claims Analystn + admin", "Niet jouw doel — alleen via grant + admin"),
+        ("Researcher-zone", "Onderzoekszone (gepseudonimiseerd)"),
+        (" (UC-04, UC-05)", ""),
+        ("uc07_dq_policies", "dq"),
+        ("claims_analyst", "data_engineer"),
+        ("08-researcher.md", "README.md"),
+    ],
+    "learn/data_steward/02-practitioner/index.html": [
+        ("Use cases: UC-03 (handhaving), UC-06 (cost forecast)", "Toepassingen: handhaving, kostenprognose"),
+        ("fraud_analyst", "audit_analyst"),
+        ("marketing_analyst", "sales_analyst"),
+    ],
+    "learn/data_steward/03-expert/index.html": [
+        ("fraud_analyst", "audit_analyst"),
+        ("marketing_analyst", "sales_analyst"),
+    ],
+}
+for rel, pairs in PROSE.items():
+    path = ROOT / rel
+    txt = path.read_text(encoding="utf-8")
+    for old, new in pairs:
+        txt = txt.replace(old, new)
+    path.write_text(txt, encoding="utf-8")
+
+ar = ROOT / "access-request/index.html"
+txt = ar.read_text(encoding="utf-8")
+txt, n = re.subn(r'(<datalist id="ar-asset-suggestions"[^>]*>).*?(</datalist>)', r"\1 \2", txt, flags=re.S)
+assert n == 1, "access-request datalist not found"
+ar.write_text(txt, encoding="utf-8")
+
+print(f"Removed business personas and Power BI ({pbi_count} pages had Power BI links).")
 
 print(f"Patched {patched_count} HTML files and created /embed/{{nao,litellm,langfuse}}/ pages.")
 print("Removed the Trino tile and Multica/Nanitics pages.")

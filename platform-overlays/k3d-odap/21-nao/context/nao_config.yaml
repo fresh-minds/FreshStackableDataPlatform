@@ -17,7 +17,6 @@ databases:
       interval_days: 1
     include:
       - dfu_opensource_usage_gold.*
-      - demo.*
     exclude: []
 
   - name: trino-silver
