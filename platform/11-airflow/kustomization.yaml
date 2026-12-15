@@ -17,8 +17,6 @@ resources:
   - ingress-auth.yaml
   - ingress-reset.yaml
   - webserver-config.yaml
-  - jobs/dbt-manifest-job.yaml
-  - uc11-rbac.yaml
   - spark-launcher-rbac.yaml
 
 configMapGenerator:
@@ -35,16 +33,7 @@ configMapGenerator:
       - dags/governance_om_ingest.py
       - dags/bewaartermijn_enforcer.py
       - dags/lakehouse_maintenance.py
-      - dags/uc11_full_setup.py
-      - dags/uc11_databricks.py
-      - dags/uc11_fabric.py
       - dags/convert_to_delta.py
-      # Spark-pad voor WIA bronze→silver→gold (parallel aan dbt).
-      # Zie platform/08-spark/README.md voor de seed-stap.
-      - dags/transform_wia_spark.py
-      # synthetic_data_load.py uitgesloten — gebruikt verouderde
-      # KubernetesJobOperator signature (job_template is geen geldige arg meer).
-      # Voor seed: gebruik `make seed` of `kubectl apply -f data-generation/k8s/`.
 
   # 2. Factories + helpers. Op PYTHONPATH zodat `from silver_factory import ...`
   #    werkt vanuit de DAG-aanroepers.
@@ -60,23 +49,13 @@ configMapGenerator:
       - include/gold_factory.py
       - include/governance_factory.py
       - include/csv_ingest_factory.py
-      - include/databricks_helpers.py
-      - include/fabric_helpers.py
 
   # 3. YAML source-registry — single source of truth voor brondefinities.
-  #    Gelezen via env UWV_SOURCES_DIR.
+  #    Gelezen via env UWV_SOURCES_DIR. Leeg: er zijn geen bronnen geregistreerd
+  #    (de UWV-voorbeeldbronnen zijn verwijderd). Voeg per bron een
+  #    `sources/<bron>.yml` toe; zie include/sources_loader.py voor het schema.
   - name: airflow-sources
-    files:
-      - sources/persoon.yml
-      - sources/polisadm.yml
-      - sources/ww.yml
-      - sources/wia.yml
-      - sources/wajong.yml
-      - sources/zw.yml
-      - sources/crm.yml
-      - sources/fez.yml
-      - sources/klanttevredenheid.yml
-      - sources/focus_billing.yml
+    literals: []
 
   # 4. Loader-scripts voor KubernetesPodOperator-tasks (csv_ingest_factory).
   #    Gemount op /opt/uwv/airflow/jobs/ in de KPO-pod.
@@ -84,11 +63,6 @@ configMapGenerator:
     files:
       - jobs/csv_to_bronze.py
       - jobs/convert_to_delta.py
-      # SparkApplication-templates voor DAG transform_wia_spark.
-      # De DAG mountert deze ConfigMap en doet `sed | kubectl apply -f -`
-      # met een unieke ${RUN_ID} per run.
-      - jobs/spark-silver-wia.yaml
-      - jobs/spark-gold-wia.yaml
 
 generatorOptions:
   disableNameSuffixHash: true

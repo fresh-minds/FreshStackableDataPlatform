@@ -50,20 +50,18 @@ HAS_COSMOS = _try_import("cosmos")
 
 
 def test_all_source_yamls_parse():
+    """Every YAML in sources/ parses into a valid SourceSpec (an empty registry is valid)."""
     from sources_loader import load_all_sources
 
     specs = load_all_sources()
-    assert len(specs) == 8, f"Expected 8 sources, got {len(specs)}: {[s.name for s in specs]}"
-    names = {s.name for s in specs}
-    assert names == {"persoon", "polisadm", "ww", "wia", "wajong", "zw", "crm", "fez"}
+    assert len(specs) == len(list(SOURCES_DIR.glob("*.yml")))
 
 
-def test_exactly_one_anchor_source():
+def test_at_most_one_anchor_source():
     from sources_loader import load_all_sources
 
     anchors = [s for s in load_all_sources() if s.anchor]
-    assert len(anchors) == 1, f"Expected exactly 1 anchor, got {len(anchors)}"
-    assert anchors[0].name == "persoon"
+    assert len(anchors) <= 1, f"Expected at most 1 anchor, got {len(anchors)}"
 
 
 def test_no_duplicate_streams_or_tables():
@@ -82,23 +80,13 @@ def test_no_duplicate_streams_or_tables():
 
 def test_dataset_uris_well_formed():
     from datasets import all_bronze_datasets, silver_datasets_for_use_case
+    from gold_factory import ACTIVE_USE_CASES
 
     for ds in all_bronze_datasets():
         assert ds.uri.startswith("bronze://"), ds.uri
-    for ds in silver_datasets_for_use_case("uc01"):
-        assert ds.uri.startswith("silver://"), ds.uri
-
-
-def test_uc05_has_six_silver_dependencies():
-    """UC-05 Client 360 leunt op alle persoonsgebonden bronnen.
-
-    YAML-registry koppelt uc05 aan: persoon, polisadm, wia, crm, ww, zw (=6).
-    fez en wajong zijn niet relevant voor cliënt-360.
-    """
-    from datasets import silver_datasets_for_use_case
-
-    deps = silver_datasets_for_use_case("uc05")
-    assert len(deps) == 6, f"UC-05 verwachtte 6 silver-deps, kreeg {len(deps)}: {[d.uri for d in deps]}"
+    for uc in ACTIVE_USE_CASES:
+        for ds in silver_datasets_for_use_case(uc["id"]):
+            assert ds.uri.startswith("silver://"), ds.uri
 
 
 # ─── 3. DAG parsing ───────────────────────────────────────────────────

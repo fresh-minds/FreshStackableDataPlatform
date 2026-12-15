@@ -10,7 +10,7 @@ Transformatielaag van **bronze.uwv.\*** (raw event-envelopes) naar
 |---|---|---|---|
 | `staging` | `silver` | view | Parsen van `bronze.uwv.<entity>.payload` JSON naar typed kolommen |
 | `intermediate` | `silver` | view | Joins, aggregaties die door meerdere marts hergebruikt worden |
-| `marts` | `gold` | table | UC-specifieke business products (UC-01/04/05/06/07 in fase 5) |
+| `marts` | `gold` | table | Use-case-specifieke business products |
 
 Format-keuze (delta vs iceberg) komt via `var('table_format')` —
 default `delta`. Switching naar iceberg vergt geen modelwijziging:
@@ -46,7 +46,7 @@ Elk gold-mart heeft `meta.cgm_entiteit:` velden in `_*.yml`. OpenMetadata's
 dbt-workflow (fase 8) leest deze meta en propageert ze naar de
 data-catalog tags + glossary.
 
-Lijst CGM-entiteiten zit in [`docs/use-cases/`](../docs/use-cases/) per UC.
+Leg de CGM-entiteiten per use-case vast in de use-case-spec.
 
 ## Compliance-velden in `meta:`
 

@@ -180,11 +180,10 @@ def build_om_ingest_dag() -> DAG:
         # Cap de parallelle fan-out na catalog — voorkomt dat 6 KPO-pods
         # tegelijk de shared Postgres / OM API saturate.
         max_active_tasks=3,
-        # uc11_full_setup triggert deze DAG op een verse cluster; zonder
-        # is_paused_upon_creation=False blijft die call queued op een paused
-        # DAG. catchup=False voorkomt backfill-explosie van het schema.
+        # Zonder is_paused_upon_creation=False blijft een trigger queued op een
+        # paused DAG. catchup=False voorkomt backfill-explosie van het schema.
         is_paused_upon_creation=False,
-        tags=["uwv", "governance", "openmetadata"],
+        tags=["governance", "openmetadata"],
     ) as dag:
         ingest_trino = _om_ingest_task(
             task_id="ingest_trino_catalog",

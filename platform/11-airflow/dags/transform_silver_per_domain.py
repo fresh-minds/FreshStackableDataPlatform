@@ -1,16 +1,12 @@
-"""DAG-aanroeper — silver_<domain> voor alle 8 domeinen.
+"""DAG-aanroeper — silver_<domain> per bron in de YAML-registry.
 
-Genereert 8 DAGs (één per bron uit de YAML-registry):
-  silver_persoon, silver_polisadm, silver_ww, silver_wia,
-  silver_wajong, silver_zw, silver_crm, silver_fez
-
+Genereert één DAG per bron in platform/11-airflow/sources/ (nu leeg).
 Elke DAG:
   - Schedule: bronze-Dataset van die bron
   - Body: Cosmos genereert taak per dbt-staging-model met dat tag
   - Output: silver-Dataset (triggert gold-DAGs)
 
 Zie docs/adr/0007-airflow-pipeline-architecture.md.
-SYNTHETIC DATA — UWV REFERENCE PLATFORM — NOT FOR REAL USE.
 """
 
 from __future__ import annotations

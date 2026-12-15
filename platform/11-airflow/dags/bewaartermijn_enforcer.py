@@ -27,35 +27,10 @@ DEFAULT_ARGS = {
 
 # Bewaartermijn per tabel (jaren). Bron: dbt schema.yml `meta.bewaartermijn_jaren`.
 # In productie zou dit dynamisch via OpenMetadata custom-properties komen.
-RETENTION_RULES = [
+RETENTION_RULES: list[tuple[str, str, str, str | None, int, bool]] = [
     # (catalog, schema, table, year_column, retention_years, dry_run_only)
-    ("silver", "crm", "stg_crm_contact", "event_date", 2, False),
-    ("bronze", "uwv", "crm_contact", "event_date", 2, False),
-    (
-        "silver",
-        "fez",
-        "stg_fez_uitkeringslast",
-        "event_date",
-        10,
-        True,
-    ),  # publiek-publiceerbaar; bewust dry-run
-    (
-        "gold",
-        "uc01_wia_funnel",
-        "mart_uc01_wia_funnel_daily",
-        "aanvraag_datum",
-        7,
-        False,
-    ),
-    (
-        "gold",
-        "uc05_client_360",
-        "mart_uc05_client_360",
-        None,
-        7,
-        True,
-    ),  # geen tijdsdimensie; alleen flag
-    ("silver", "audit", "client_360_reads", "event_date", 7, False),
+    # Leeg sinds de UWV-voorbeeldtabellen zijn verwijderd. Voeg per tabel
+    # met een bewaartermijn een regel toe.
 ]
 
 
@@ -88,7 +63,7 @@ with DAG(
     start_date=datetime(2026, 5, 1),
     catchup=False,
     max_active_runs=1,
-    tags=["compliance", "avg", "uwv", "improvements-9"],
+    tags=["compliance", "avg", "improvements-9"],
 ) as dag:
     start = EmptyOperator(task_id="start")
     end = EmptyOperator(task_id="end")

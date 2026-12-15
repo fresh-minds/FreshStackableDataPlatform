@@ -26,27 +26,12 @@ if COSMOS_AVAILABLE:
     from cosmos import DbtDag, LoadMode, RenderConfig, TestBehavior
 
 
-# Welke UCs hebben actieve marts? (Marts die leeg zijn skippen we voorlopig.)
-ACTIVE_USE_CASES: list[dict] = [
-    {"id": "uc01", "name": "wia_funnel", "owner": "divisie_ag",
-     "description": "WIA Funnel — sturingsinformatie."},
-    {"id": "uc04", "name": "tw_eligibility", "owner": "divisie_uitkeren",
-     "description": "Toeslagenwet eligibility-check."},
-    {"id": "uc05", "name": "client_360", "owner": "divisie_klantcontact",
-     "description": "Cliënt 360 — gepseudonimiseerd."},
-    {"id": "uc06", "name": "lastprognose", "owner": "divisie_fez",
-     "description": "Uitkeringslast 5-jaar prognose + scenarios."},
-    {"id": "uc07", "name": "dq_polisadm", "owner": "data_office_uwv",
-     "description": "Data quality dagrapport polisadministratie."},
-    {"id": "uc09", "name": "reint_effect", "owner": "divisie_ag",
-     "description": "Re-integratie-effect (sandbox, gepseudonimiseerd)."},
-    {"id": "uc11", "name": "klantreis", "owner": "divisie_klantcontact",
-     "description": "Integrale Klantreis — event-stream + fase-reconstructie."},
-    {"id": "uc12", "name": "focus_finops", "owner": "divisie_finance",
-     "description": "Cloud-cost FinOps (FOCUS) — spend, savings, commitment-utilization."},
-    {"id": "uc_klant_tev", "name": "klanttevredenheid", "owner": "divisie_klantcontact",
-     "description": "Klanttevredenheid per kanaal × maand (CSV-batch demo)."},
-]
+# Use-cases met actieve gold-marts. Standaard leeg. Voeg per use-case één
+# entry toe, bv.
+#   {"id": "sales", "name": "my_mart", "owner": "<om-team>", "description": "..."}
+# De marts worden geselecteerd met dbt `tag:<id>`; de triggers komen uit de
+# bronnen die het id onder `used_by_use_cases` noemen.
+ACTIVE_USE_CASES: list[dict] = []
 
 
 def build_gold_dag(uc: dict) -> DAG:
@@ -85,11 +70,10 @@ def build_gold_dag(uc: dict) -> DAG:
         start_date=datetime(2026, 5, 1),
         catchup=False,
         max_active_runs=1,
-        # uc11_full_setup triggert UC-11 op een verse cluster; alle gold-DAGs
-        # mogen onpaused starten — gold runt alleen als hun silver-deps
+        # Alle gold-DAGs mogen onpaused starten — gold runt alleen als hun silver-deps
         # binnenkomen, dus geen automatische scheduler-runs op cold start.
         is_paused_upon_creation=False,
-        tags=["uwv", "gold", "cosmos", f"usecase:{uc['id']}", f"owner:{uc['owner']}"],
+        tags=["gold", "cosmos", f"usecase:{uc['id']}", f"owner:{uc['owner']}"],
     )
 
 
@@ -104,7 +88,7 @@ def _no_triggers_dag(uc: dict) -> DAG:
         schedule=None,
         start_date=datetime(2026, 5, 1),
         catchup=False,
-        tags=["uwv", "gold", "inactive", f"usecase:{uc['id']}"],
+        tags=["gold", "inactive", f"usecase:{uc['id']}"],
     ) as dag:
         EmptyOperator(task_id="no_triggers_configured")
     return dag
@@ -121,7 +105,7 @@ def _fallback_dag(uc: dict, triggers) -> DAG:
         schedule=triggers,
         start_date=datetime(2026, 5, 1),
         catchup=False,
-        tags=["uwv", "gold", "fallback", f"usecase:{uc['id']}"],
+        tags=["gold", "fallback", f"usecase:{uc['id']}"],
     ) as dag:
         EmptyOperator(task_id="cosmos_unavailable")
     return dag

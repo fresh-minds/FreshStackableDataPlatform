@@ -28,16 +28,17 @@ vars:
 # defaultet HMS naar `file:/stackable/warehouse/...` wat Trino's Delta-Lake-
 # connector niet kan schrijven ("No factory for location: file:..."). De
 # ensure_uwv_schemas() macro genereert per target de juiste statements:
-# Trino krijgt de WITH-(location)-CREATEs, Databricks/Fabric is een no-op
-# (daar wordt schema-setup elders gedaan).
+# Trino krijgt de WITH-(location)-CREATEs voor elk schema dat het project gebruikt.
 on-run-start:
   - "{{ ensure_uwv_schemas() }}"
 
 # ----------------------------------------------------------------------
-# Model-config per laag.
-#   staging  -> catalog `silver`,    schema = domein (ww, wia, ...)
+# Model-config per laag. Het project bevat nog geen models: de UWV-
+# voorbeeld-use-cases zijn verwijderd. Nieuwe models erven deze defaults;
+# zet per map een `+schema:` (staging: domein, marts: use-case-id).
+#   staging      -> catalog `silver`
 #   intermediate -> catalog `silver`, schema = `intermediate`
-#   marts    -> catalog `gold`,      schema = uc-id
+#   marts        -> catalog `gold`
 #
 # Table-format (delta vs iceberg) wordt niet hier gehard-codeerd; modellen
 # gebruiken `properties=table_format_properties()` via de macro.
@@ -49,26 +50,6 @@ models:
     staging:
       +database: silver
       +materialized: view
-      persona:
-        +schema: persoon
-      polisadm:
-        +schema: polisadm
-      ww:
-        +schema: ww
-      wia:
-        +schema: wia
-      wajong:
-        +schema: wajong
-      zw:
-        +schema: zw
-      crm:
-        +schema: crm
-      fez:
-        +schema: fez
-      klantcontact:
-        +schema: klantcontact
-      finops:
-        +schema: finops
 
     intermediate:
       +database: silver
@@ -78,57 +59,9 @@ models:
     marts:
       +database: gold
       +materialized: table
-      uc01_wia_funnel:
-        +schema: uc01_wia_funnel
-      uc04_tw_eligibility:
-        +schema: uc04_tw_eligibility
-      uc05_client_360:
-        +schema: uc05_client_360
-      uc06_lastprognose:
-        +schema: uc06_lastprognose
-      uc07_dq_polisadm:
-        +schema: uc07_dq_polisadm
-      uc09_reint_effect:
-        +schema: uc09_reint_effect
-      uc11_klantreis:
-        +schema: uc11_klantreis
-      uc12_focus_finops:
-        +schema: uc12_focus_finops
-      uc_klant_tev:
-        +schema: uc_klant_tev
-      dq_overview:
-        +schema: dq_overview
 
-# ----------------------------------------------------------------------
-# Seeds
-# ----------------------------------------------------------------------
 seeds:
   uwv_data_platform:
     +database: silver
     +schema: seed
     +quote_columns: false
-    cgm_uitkering_typen:
-      +column_types:
-        code: varchar(8)
-        beschrijving: varchar(200)
-        wet: varchar(8)
-    cgm_wet_codes:
-      +column_types:
-        code: varchar(8)
-        naam: varchar(80)
-        omschrijving: varchar(400)
-    cgm_regio_codes:
-      +column_types:
-        code: varchar(4)
-        naam: varchar(80)
-        provincie: varchar(40)
-    tw_normen_2026:
-      +column_types:
-        huishoud_type: varchar(40)
-        norm_per_maand_eur: integer
-    scenario_inputs:
-      +column_types:
-        scenario_id: varchar(40)
-        beschrijving: varchar(200)
-        parameter: varchar(80)
-        waarde: varchar(40)

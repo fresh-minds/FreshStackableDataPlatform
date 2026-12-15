@@ -128,7 +128,6 @@ class SourceSpec:
     @property
     def airflow_tags(self) -> list[str]:
         return [
-            "uwv",
             f"domain:{self.domain}",
             f"classificatie:{self.governance.bio_classificatie}",
             f"risk:{self.governance.risk_tier}",
