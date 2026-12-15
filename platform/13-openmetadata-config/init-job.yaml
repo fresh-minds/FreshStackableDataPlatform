@@ -3,7 +3,7 @@
 #
 # Het Python-script leest:
 #   /config/classifications-uwv.yaml
-#   /config/glossary-cgm.yaml
+#   /config/glossary-cgm.yaml (optioneel; de UWV-CGM-glossary is verwijderd)
 # en POSTet de classifications + glossary terms.
 #
 # Service-configs (services/*.yaml) komen ook mee in dezelfde ConfigMap;
@@ -166,9 +166,13 @@ data:
 
 
     def apply_glossary() -> None:
-        log("Glossary CGM toepassen")
-        with open(GLOSSARY_PATH) as f:
-            data = yaml.safe_load(f)
+        try:
+            with open(GLOSSARY_PATH) as f:
+                data = yaml.safe_load(f)
+        except FileNotFoundError:
+            log(f"  ? {GLOSSARY_PATH} ontbreekt — sla glossary over")
+            return
+        log(f"Glossary {data['glossary']['name']} toepassen")
         apply_users(_collect_glossary_users(data))
         g = data["glossary"]
 

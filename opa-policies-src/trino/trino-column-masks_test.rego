@@ -2,158 +2,64 @@ package trino
 
 import rego.v1
 
-# DoD-check: OPA maskeert BSN voor crm_medewerker.
-test_bsn_masked_for_crm_medewerker if {
-	mask := columnMask with input as {
-		"context": {"identity": {
-			"user": "crm.medewerker",
-			"groups": ["crm_medewerker"],
+# Column masks op PII-, bank- en medische kolommen, gestuurd door de
+# capabilities van de rol (can_see_pii / can_see_bankrekening / can_see_medical).
+
+mock_mask_data := {"opa-trino-bundle": {"uwv-platform": {"uwv_role_mappings": {
+	"resource_purposes": {},
+	"roles": {"sales_analyst": {
+		"catalogs": ["gold"],
+		"schemas": null,
+		"purposes": ["*"],
+		"can_see_pii": false,
+		"can_see_medical": false,
+		"can_see_bankrekening": false,
+		"break_glass": false,
+	}},
+}}}}
+
+column_input(user, roles, column) := {
+	"context": {"identity": {"user": user, "groups": roles}},
+	"action": {
+		"operation": "SelectFromColumns",
+		"resource": {"column": {
+			"catalogName": "gold",
+			"schemaName": "sales",
+			"tableName": "customers",
+			"columnName": column,
 		}},
-		"action": {
-			"operation": "SelectFromColumns",
-			"resource": {"column": {
-				"catalogName": "gold",
-				"schemaName": "uc05_client_360",
-				"tableName": "mart_uc05_client_360",
-				"columnName": "bsn",
-			}},
-		},
-	}
-	mask.expression == "concat('XXXXX', substr(bsn, 6, 4))"
+	},
 }
 
-# Wia_beoordelaar mag PII zien — geen mask op BSN.
-test_bsn_unmasked_for_wia_beoordelaar if {
-	columnMask == {} with input as {
-		"context": {"identity": {
-			"user": "wia.beoordelaar",
-			"groups": ["wia_beoordelaar"],
-		}},
-		"action": {
-			"operation": "SelectFromColumns",
-			"resource": {"column": {
-				"catalogName": "silver",
-				"schemaName": "wia",
-				"tableName": "stg_wia_aanvraag",
-				"columnName": "bsn",
-			}},
-		},
-	}
+test_bsn_masked_without_pii_capability if {
+	mask := columnMask with input as column_input("sales.analyst", ["sales_analyst"], "bsn")
+		with data.configmap as mock_mask_data
+	mask.expression == "concat('XXXXXX', substr(bsn, 7, 3))"
 }
 
-# Diagnose: NULL voor crm_medewerker (geen can_see_medical).
-test_diagnose_nulled_for_crm_medewerker if {
-	mask := columnMask with input as {
-		"context": {"identity": {
-			"user": "crm.medewerker",
-			"groups": ["crm_medewerker"],
-		}},
-		"action": {
-			"operation": "SelectFromColumns",
-			"resource": {"column": {
-				"catalogName": "sensitive",
-				"schemaName": "wajong",
-				"tableName": "dossier",
-				"columnName": "diagnose",
-			}},
-		},
-	}
+test_bsn_unmasked_for_data_steward if {
+	columnMask == {} with input as column_input("data.steward", ["data_steward"], "bsn")
+}
+
+test_diagnose_nulled_for_data_steward if {
+	mask := columnMask with input as column_input("data.steward", ["data_steward"], "diagnose")
 	mask.expression == "NULL"
 }
 
-# Diagnose: cleartext voor wajong_arbeidsdeskundige.
-test_diagnose_visible_for_wajong_arbeidsdeskundige if {
-	columnMask == {} with input as {
-		"context": {"identity": {
-			"user": "wajong.arbeidsdeskundige",
-			"groups": ["wajong_arbeidsdeskundige"],
-		}},
-		"action": {
-			"operation": "SelectFromColumns",
-			"resource": {"column": {
-				"catalogName": "sensitive",
-				"schemaName": "wajong",
-				"tableName": "dossier",
-				"columnName": "diagnose",
-			}},
-		},
-	}
+test_diagnose_visible_for_platform_admin if {
+	columnMask == {} with input as column_input("platform.admin", ["platform_admin"], "diagnose")
 }
 
-# IBAN: gemaskeerd voor crm_medewerker (geen can_see_bankrekening).
-test_iban_masked_for_crm_medewerker if {
-	mask := columnMask with input as {
-		"context": {"identity": {
-			"user": "crm.medewerker",
-			"groups": ["crm_medewerker"],
-		}},
-		"action": {
-			"operation": "SelectFromColumns",
-			"resource": {"column": {
-				"catalogName": "gold",
-				"schemaName": "uc05_client_360",
-				"tableName": "mart_uc05_client_360",
-				"columnName": "iban",
-			}},
-		},
-	}
+test_iban_masked_for_data_steward if {
+	mask := columnMask with input as column_input("data.steward", ["data_steward"], "iban")
 	mask.expression == "'NLxx XXXX XXXX XXXX'"
 }
 
-# IBAN: cleartext voor ww_handhaver (heeft can_see_bankrekening).
-test_iban_visible_for_ww_handhaver if {
-	columnMask == {} with input as {
-		"context": {"identity": {
-			"user": "ww.handhaver",
-			"groups": ["ww_handhaver"],
-		}},
-		"action": {
-			"operation": "SelectFromColumns",
-			"resource": {"column": {
-				"catalogName": "silver",
-				"schemaName": "ww",
-				"tableName": "aanvraag",
-				"columnName": "iban",
-			}},
-		},
-	}
+test_iban_visible_for_data_engineer if {
+	columnMask == {} with input as column_input("data.engineer", ["data_engineer"], "iban")
 }
 
-# UC-11 — event_label gesanitized voor crm_medewerker (geen can_see_medical).
-test_uc11_event_label_sanitized_for_crm_medewerker if {
-	mask := columnMask with input as {
-		"context": {"identity": {
-			"user": "crm.medewerker",
-			"groups": ["crm_medewerker"],
-		}},
-		"action": {
-			"operation": "SelectFromColumns",
-			"resource": {"column": {
-				"catalogName": "gold",
-				"schemaName": "uc11_klantreis",
-				"tableName": "mart_uc11_klantreis_events",
-				"columnName": "event_label",
-			}},
-		},
-	}
-	mask.expression == "concat(domein, '.', event_type)"
-}
-
-# UC-11 — event_label cleartext voor wia_beoordelaar (heeft can_see_medical).
-test_uc11_event_label_visible_for_wia_beoordelaar if {
-	columnMask == {} with input as {
-		"context": {"identity": {
-			"user": "wia.beoordelaar",
-			"groups": ["wia_beoordelaar"],
-		}},
-		"action": {
-			"operation": "SelectFromColumns",
-			"resource": {"column": {
-				"catalogName": "gold",
-				"schemaName": "uc11_klantreis",
-				"tableName": "mart_uc11_klantreis_events",
-				"columnName": "event_label",
-			}},
-		},
-	}
+test_geboortedatum_bucketed_for_data_steward if {
+	mask := columnMask with input as column_input("data.steward", ["data_steward"], "geboortedatum")
+	mask.expression == "date_trunc('year', geboortedatum)"
 }

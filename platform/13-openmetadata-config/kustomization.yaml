@@ -23,7 +23,6 @@ configMapGenerator:
     namespace: uwv-meta
     files:
       - classifications-uwv.yaml
-      - glossary-cgm.yaml
       - dbt-meta-mapping.yaml
       - test-suites.yaml
       - enrich_from_dbt_meta.py

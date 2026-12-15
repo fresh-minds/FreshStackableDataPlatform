@@ -2,7 +2,7 @@
 #
 # Wordt geconsumeerd door `enrich_from_dbt_meta.py` na de dbt-ingest workflow.
 # Tag-FQNs verwijzen naar classifications-uwv.yaml; glossary-term-FQNs naar
-# glossary-cgm.yaml. Onbekende waardes worden gelogd en overgeslagen
+# een glossary in OpenMetadata. Onbekende waardes worden gelogd en overgeslagen
 # (fail-soft — een typo in één mart blokkeert de hele run niet).
 
 # meta.doelbinding[] (lijst) → tags Doelbinding.*
@@ -32,7 +32,7 @@ legal_basis_to_tags:
   AVG_art_6_1e: [LegalBasis.Art6_1e]
   AVG_art_6_1_e: [LegalBasis.Art6_1e]        # typo-tolerant
   AVG_art_6_1f: [LegalBasis.Art6_1f]
-  AVG_art_6_1_f: [LegalBasis.Art6_1f]        # UC-12 FinOps (gerechtvaardigd belang)
+  AVG_art_6_1_f: [LegalBasis.Art6_1f]        # gerechtvaardigd belang
   WIA_art_64: [LegalBasis.Art6_1c]
   Wet_proactieve_dienstverlening_SZW_2025: [LegalBasis.Art6_1c]
   Wet_SUWI+Wfsv: [LegalBasis.Art6_1c]
@@ -75,7 +75,7 @@ pii_column_to_tag:
   telefoon: PII.Telefoon
   email: PII.Email
   lh_nummer: PII.LH_Nummer
-  # Vrije-tekst-velden kunnen indirect PII bevatten (UC-11 event_label).
+  # Vrije-tekst-velden kunnen indirect PII bevatten (bv. event-labels).
   event_label: PII.Sensitive
   source_ref_id: PII.Sensitive
 
@@ -83,20 +83,11 @@ pii_column_to_tag:
 # (zie init-job.yaml `apply_teams`). Onbekende waarden vallen terug op
 # user-lookup (sommige eigenaars zijn personen, geen teams).
 eigenaar_to_team:
-  divisie_ag: divisie_ag
-  divisie_ww: divisie_ww
-  divisie_wia: divisie_wia
-  divisie_fez: divisie_fez
-  divisie_crm: divisie_crm
-  divisie_klantcontact: divisie_klantcontact
-  divisie_finance: divisie_finance
-  kenniscentrum_uwv: kenniscentrum_uwv
-  data_steward_polisadm: data_steward_polisadm
   data_steward_platform: data_steward_platform
   data_office_uwv: data_office_uwv
 
 # Tier-default per tabel. Override-regels overstemmen de default:
-# - DoD-anchor marts (UC01 WIA Funnel, UC11 Klantreis)        → Tier1
+# - cross-domein anchor marts (dbt-tag `cross`)                → Tier1
 # - sandbox / research marts                                    → Tier3
 # - alle andere marts                                           → Tier2
 # - non-mart tabellen (bronze/silver staging)                   → Tier4
@@ -106,9 +97,6 @@ tier_rules:
     marts: Tier2
     sandbox: Tier3
     cross: Tier1
-    uc01: Tier1
-    uc11: Tier1
-    uc12: Tier2     # FinOps spend dashboard — tactical, geen DoD-anchor
 
 # Custom-properties die op Table-entiteit geregistreerd worden door de
 # init-Job (PUT /metadata/types/{table-id}). Eenmalige registratie;
@@ -172,178 +160,26 @@ custom_properties:
 # toe aan Teams van type `Group` — `BusinessUnit` geeft 400 "Team of type
 # BusinessUnit can't own entities".
 teams:
-  - name: divisie_ag
-    displayName: "Divisie AG (Arbeidsgeschiktheid)"
-    teamType: Group
-  - name: divisie_ww
-    displayName: "Divisie WW"
-    teamType: Group
-  - name: divisie_wia
-    displayName: "Divisie WIA"
-    teamType: Group
-  - name: divisie_fez
-    displayName: "Divisie FEZ (Financieel Economische Zaken)"
-    teamType: Group
-  - name: divisie_crm
-    displayName: "Divisie CRM"
-    teamType: Group
-  - name: divisie_klantcontact
-    displayName: "Divisie Klantcontact"
-    teamType: Group
-  - name: kenniscentrum_uwv
-    displayName: "Kenniscentrum UWV"
-    teamType: Group
-  - name: data_steward_polisadm
-    displayName: "Data Steward Polisadministratie"
-    teamType: Group
   - name: data_steward_platform
     displayName: "Data Steward Platform"
     teamType: Group
   - name: data_office_uwv
     displayName: "Data Office UWV"
     teamType: Group
-  - name: divisie_finance
-    displayName: "Divisie Finance (FinOps)"
-    teamType: Group
 
 # OM Domains — UWV mesh-model. dbt meta.domain → domain-name mapping.
 # Source-aligned = de divisie 'bezit' het brondomein. Aggregate = cross-domein
 # product. OM 1.5 CreateDataProduct verwacht singular `domain` (string), niet
 # `domains` array — die switch zit in OM 1.7+.
-domains:
-  - name: AG
-    displayName: "Divisie AG"
-    description: "Arbeidsgeschiktheid — WIA/WGA/IVA/Wajong. Bron-domein."
-    domainType: Source-aligned
-    owner: divisie_ag
-  - name: WW
-    displayName: "Divisie WW"
-    description: "Werkloosheidswet — uitkeringen + re-integratie. Bron-domein."
-    domainType: Source-aligned
-    owner: divisie_ww
-  - name: WIA
-    displayName: "Divisie WIA"
-    description: "WIA-uitvoering (subset AG, eigen team). Bron-domein."
-    domainType: Source-aligned
-    owner: divisie_wia
-  - name: FEZ
-    displayName: "Divisie FEZ"
-    description: "Financieel-economische zaken: lastprognose, actuariële berekeningen."
-    domainType: Source-aligned
-    owner: divisie_fez
-  - name: CRM
-    displayName: "Divisie CRM"
-    description: "Klantrelatiebeheer — contacten, kanalen, cliënt-360."
-    domainType: Source-aligned
-    owner: divisie_crm
-  - name: Klantcontact
-    displayName: "Divisie Klantcontact"
-    description: "Klantcontact / klanttevredenheid. Cross-divisie."
-    domainType: Source-aligned
-    owner: divisie_klantcontact
-  - name: Polisadm
-    displayName: "Polisadministratie"
-    description: "Werknemer/werkgever/IKV brondomein. Wet SUWI + Wfsv."
-    domainType: Source-aligned
-    owner: data_steward_polisadm
-  - name: Persoon
-    displayName: "Persoon"
-    description: "Persoons-/BRP-spiegel. Eigenaar: Data Office."
-    domainType: Source-aligned
-    owner: data_office_uwv
-  - name: Cross
-    displayName: "Cross-Domain"
-    description: "Cross-domain integraties zoals UC-11 Klantreis. Aggregaat."
-    domainType: Aggregate
-    owner: divisie_klantcontact
-  - name: Governance
-    displayName: "Governance & Data Quality"
-    description: "Data-quality overzicht, audit, lineage-monitoring."
-    domainType: Aggregate
-    owner: data_steward_platform
-  - name: FinOps
-    displayName: "FinOps & Cloud Spend"
-    description: "FOCUS-spec cloud-spend telemetrie (UC-12). Provider-agnostisch (OCI/AWS/Azure/GCP)."
-    domainType: Aggregate
-    owner: divisie_finance
+# Leeg: de UWV-businessdomeinen zijn met de voorbeeld-use-cases verwijderd.
+# Voeg entries toe als {name, displayName, description, domainType, owner}.
+domains: []
 
 # Mapping meta.domain (dbt) → Domain-naam (OM).
-dbt_domain_to_om:
-  ag: AG
-  ww: WW
-  wia: WIA
-  fez: FEZ
-  crm: CRM
-  klantcontact: Klantcontact
-  polisadm: Polisadm
-  persoon: Persoon
-  cross: Cross
-  governance: Governance
-  zw: AG          # ZW = onderdeel van AG (vangnet)
-  wajong: AG
-  intermediate: Cross
-  finops: FinOps
+dbt_domain_to_om: {}
 
 # Data Products — één per Use-Case / use-case-groep. Tabellen worden via
-# dbt-tag (uc01 / uc04 / etc.) gelinkt aan een DataProduct.
-data_products:
-  - name: uc01_wia_funnel
-    displayName: "UC-01 — WIA Funnel"
-    description: "Sturings-dashboard dagelijkse WIA-aanvragen (DoD-anchor)."
-    domain: AG
-    owner: divisie_ag
-    dbt_tag: uc01
-  - name: uc04_tw_eligibility
-    displayName: "UC-04 — TW Proactieve dienstverlening"
-    description: "Cliënten potentieel rechthebbend op TW-aanvulling."
-    domain: WW
-    owner: divisie_ww
-    dbt_tag: uc04
-  - name: uc05_client_360
-    displayName: "UC-05 — Cliënt 360°"
-    description: "360-graden cliëntbeeld voor klantcontact (OPA-masking)."
-    domain: CRM
-    owner: divisie_crm
-    dbt_tag: uc05
-  - name: uc06_lastprognose
-    displayName: "UC-06 — Lastprognose 5-jaars"
-    description: "Actuariële projectie uitkeringslast + scenario's."
-    domain: FEZ
-    owner: divisie_fez
-    dbt_tag: uc06
-  - name: uc07_dq_polisadm
-    displayName: "UC-07 — DQ Polisadministratie"
-    description: "Datakwaliteits-dagrapport voor polisadm-zone."
-    domain: Polisadm
-    owner: data_steward_polisadm
-    dbt_tag: uc07
-  - name: uc09_reint_effect
-    displayName: "UC-09 — Re-integratie effectmeting"
-    description: "Onderzoekspanel re-integratie (sandbox, pseudonimisering)."
-    domain: AG
-    owner: kenniscentrum_uwv
-    dbt_tag: uc09
-  - name: uc11_klantreis
-    displayName: "UC-11 — Integrale Klantreis"
-    description: "Cross-domein klantreis (Kafka → bronze → silver → gold)."
-    domain: Cross
-    owner: divisie_klantcontact
-    dbt_tag: uc11
-  - name: uc_klant_tev
-    displayName: "UC — Klanttevredenheid"
-    description: "Klanttevredenheids-trend per kanaal × maand."
-    domain: Klantcontact
-    owner: divisie_klantcontact
-    dbt_tag: uc_klant_tev
-  - name: dq_overview
-    displayName: "DQ Overview (cross-UC)"
-    description: "Cross-UC datakwaliteits-samenvatting + violations-tabel."
-    domain: Governance
-    owner: data_steward_platform
-    dbt_tag: dq
-  - name: uc12_focus_finops
-    displayName: "UC-12 — FinOps Spend (FOCUS)"
-    description: "Cloud-spend telemetrie volgens FOCUS-spec. Spend × provider × service × commitment-utilization + savings + top-resources."
-    domain: FinOps
-    owner: divisie_finance
-    dbt_tag: uc12
+# dbt-tag (bv. `sales`) gelinkt aan een DataProduct.
+# Leeg: één data product per use-case; de UWV-voorbeelden zijn verwijderd.
+# Vorm per entry: {name, displayName, description, domain, owner, dbt_tag}.
+data_products: []

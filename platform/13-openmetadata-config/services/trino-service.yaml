@@ -35,29 +35,13 @@ source:
           - bronze
           - silver
           - gold
+      # All schemas except information_schema. The DFU demo schemas are left
+      # out: the demo catalogs them itself, scoped per catalog (bronze/silver/
+      # gold share one Hive Metastore, so every schema shows in all three).
       schemaFilterPattern:
-        includes:
-          - uwv                       # bronze
-          - persoon
-          - polisadm
-          - ww
-          - wia
-          - wajong
-          - zw
-          - crm
-          - fez
-          - klantcontact
-          - intermediate              # silver
-          - uc01_wia_funnel           # gold
-          - uc04_tw_eligibility
-          - uc05_client_360
-          - uc06_lastprognose
-          - uc07_dq_polisadm
-          - uc09_reint_effect
-          - uc11_klantreis
-          - uc_klant_tev
-          - dq_overview
-          - seed
+        excludes:
+          - information_schema
+          - ^dfu_opensource_usage_.*
       includeTables: true
       includeViews: true
       markDeletedTables: true

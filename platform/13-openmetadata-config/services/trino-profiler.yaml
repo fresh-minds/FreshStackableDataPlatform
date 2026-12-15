@@ -1,5 +1,5 @@
 # Trino profiler — kolom-statistieken (null-fractie, distinct count, value distribution).
-# UC-07 anchor: bron voor datakwaliteits-dashboard.
+# Bron voor datakwaliteits-dashboards.
 ---
 source:
   type: trino
@@ -23,18 +23,12 @@ source:
       # mapping (zie 13-openmetadata-config/dbt-meta-mapping.yaml en de
       # enrich_om_from_dbt_meta.py-stap in deze DAG).
       # `generateSampleData` is verwijderd in OM 1.6+
-      # Schema-filter beperkt tot de schemas die echt data hebben in de
-      # synthetic-load — voorkomt verloren tijd op lege schemas en
-      # houdt de OM-PATCH-volume binnen wat de shared Postgres trekt.
+      # All schemas except information_schema and the DFU demo schemas
+      # (the demo profiles those itself).
       schemaFilterPattern:
-        includes:
-          # Silver staging (anchor-domains met substantieel volume)
-          - persoon
-          - polisadm
-          - intermediate
-          # Gold UC marts (UC11 = primary klantreis-anchor; UC07 = DQ)
-          - uc11_klantreis
-          - uc07_dq_polisadm
+        excludes:
+          - information_schema
+          - ^dfu_opensource_usage_.*
 processor:
   type: orm-profiler
   config: {}

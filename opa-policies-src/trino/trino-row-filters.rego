@@ -4,56 +4,11 @@ package trino
 #
 # Per (rol × schema) een filter-expressie die Trino aan elke SELECT toevoegt.
 # Trino verwacht: data.trino.rowFilters → [ { "expression": "..." }, ... ]
+# Default (trino-base.rego): geen filter.
 #
-# Implementaties:
-#   - WIA-beoordelaar in `silver.wia.*` of `gold.uc01_wia_funnel.*`:
-#       regio_code = '<eigen regio uit extraCredentials.regio>'
-#   - UC-04 mart: opt_out = false  (verberg cliënten die zich hebben afgemeld)
-
-import rego.v1
-
-# WIA-regio-filter
-rowFilters := [{"expression": expr}] if {
-	some r in user_roles
-	r == "wia_beoordelaar"
-	resource_schema in {"wia", "uc01_wia_funnel"}
-	regio := lower(input.context.identity.extraCredentials.regio)
-	regio != ""
-
-	# String-injection-safe: regio mag alleen [A-Z]{3} matchen.
-	regex.match("^[a-z]{3}$", regio)
-	expr := sprintf("regio_code = '%s'", [upper(regio)])
-}
-
-# UC-04 opt-out filter — verbergt opt-out cliënten voor de werklijst.
-rowFilters := [{"expression": "opt_out = false"}] if {
-	resource_schema == "uc04_tw_eligibility"
-}
-
-# Sandbox UC-09: alleen records met pseudo-IDs (defensief; in productie
-# is `sandbox.*` al exclusief gepseudonimiseerd).
-rowFilters := [{"expression": "bsn_pseudo IS NOT NULL"}] if {
-	resource_catalog == "sandbox"
-}
-
-# UC-11 — wia_beoordelaar ziet klantreis-events alleen voor eigen regio.
-# `regio_code` is alleen gevuld voor WIA-events; non-WIA events (regio_code IS NULL)
-# blijven zichtbaar zodat de tijdlijn niet onnodig leeg is.
-rowFilters := [{"expression": expr}] if {
-	some r in user_roles
-	r == "wia_beoordelaar"
-	resource_schema == "uc11_klantreis"
-	regio := lower(input.context.identity.extraCredentials.regio)
-	regio != ""
-	regex.match("^[a-z]{3}$", regio)
-	expr := sprintf("regio_code = '%s' OR regio_code IS NULL", [upper(regio)])
-}
-
-# UC-11 — ww_handhaver mag geen medische WIA-status-events zien (IVA = duurzaam).
-# Filter sluit medische uitkomst-events uit; aanvraag-meta blijft zichtbaar.
-rowFilters := [{"expression": expr}] if {
-	some r in user_roles
-	r == "ww_handhaver"
-	resource_schema == "uc11_klantreis"
-	expr := "NOT (domein = 'wia' AND event_status IN ('TOEGEKEND_WGA', 'TOEGEKEND_IVA'))"
-}
+# Er zijn op dit moment geen row filters gedefinieerd. Voorbeeld van een regel:
+#
+#   rowFilters := [{"expression": "regio_code = 'NORTH'"}] if {
+#       "regional_analyst" in user_roles
+#       resource_schema == "sales"
+#   }

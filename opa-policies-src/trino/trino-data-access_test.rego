@@ -2,139 +2,73 @@ package trino
 
 import rego.v1
 
-# Self-service data-access grants — DoD-checks bij ADR-0008.
+# Self-service data-access grants (ADR-0008).
 #
-# Scenario's:
-#   1. researcher zonder grant op gold.uc05 → deny (primair rol-pad zegt
-#      sandbox-only)
-#   2. researcher MET grant + correcte purpose → allow
-#   3. researcher MET grant maar VERKEERDE purpose → deny (doelbinding
-#      blijft afgedwongen)
-#   4. researcher MET grant maar lege catalog (e.g. metadata-query) →
-#      geen synthetic bypass
+# Scenario's, met een mock-rol `analyst` die standaard alleen `sandbox` ziet
+# en een purpose-eis op gold.sales:
+#   1. zonder grant op gold.sales → deny
+#   2. MET grant + correcte purpose → allow
+#   3. MET grant maar VERKEERDE purpose → deny (purpose-limitation blijft)
+#   4. lege catalog/schema (metadata-query) → geen synthetische bypass
+#   5. grant op een ander schema → geen allow
 
-test_researcher_without_grant_denied if {
-	not allow with input as {
-		"context": {"identity": {
-			"user": "alice.researcher",
-			"groups": ["researcher"],
-			"extraCredentials": {"purpose": "klantcontact"},
+mock_grant_data := {"opa-trino-bundle": {"uwv-platform": {"uwv_role_mappings": {
+	"resource_purposes": {"gold.sales.*": ["reporting"]},
+	"roles": {"analyst": {
+		"catalogs": ["sandbox"],
+		"schemas": null,
+		"purposes": ["research"],
+	}},
+}}}}
+
+grant_input(groups, purpose, schema) := {
+	"context": {"identity": {
+		"user": "alice.analyst",
+		"groups": groups,
+		"extraCredentials": {"purpose": purpose},
+	}},
+	"action": {
+		"operation": "SelectFromColumns",
+		"resource": {"table": {
+			"catalogName": "gold",
+			"schemaName": schema,
+			"tableName": "orders",
 		}},
-		"action": {
-			"operation": "SelectFromColumns",
-			"resource": {"table": {
-				"catalogName": "gold",
-				"schemaName": "uc05_client_360",
-				"tableName": "mart_uc05_client_360",
-			}},
-		},
-	}
+	},
 }
 
-test_researcher_with_grant_and_purpose_allowed if {
-	allow with input as {
-		"context": {"identity": {
-			"user": "alice.researcher",
-			"groups": ["researcher", "data_access:gold.uc05_client_360"],
-			"extraCredentials": {"purpose": "klantcontact"},
-		}},
-		"action": {
-			"operation": "SelectFromColumns",
-			"resource": {"table": {
-				"catalogName": "gold",
-				"schemaName": "uc05_client_360",
-				"tableName": "mart_uc05_client_360",
-			}},
-		},
-	}
+test_without_grant_denied if {
+	not allow with input as grant_input(["analyst"], "reporting", "sales")
+		with data.configmap as mock_grant_data
 }
 
-# Doelbinding blijft afgedwongen onder een grant: een verkeerde purpose op
-# een resource met purpose-eis wordt geweigerd. Mockt data.configmap zodat
-# doelbinding-keten daadwerkelijk vuurt (anders valt resource_required_
-# purposes terug op []).
+test_with_grant_and_purpose_allowed if {
+	allow with input as grant_input(["analyst", "data_access:gold.sales"], "reporting", "sales")
+		with data.configmap as mock_grant_data
+}
+
 test_grant_does_not_bypass_doelbinding if {
-	not purpose_allows_resource with input as {
-		"context": {"identity": {
-			"user": "alice.researcher",
-			"groups": ["researcher", "data_access:gold.uc05_client_360"],
-			"extraCredentials": {"purpose": "handhaving"},
-		}},
-		"action": {
-			"operation": "SelectFromColumns",
-			"resource": {"table": {
-				"catalogName": "gold",
-				"schemaName": "uc05_client_360",
-				"tableName": "mart_uc05_client_360",
-			}},
-		},
-	}
-		with data.configmap as {"opa-trino-bundle": {"uwv-platform": {"uwv_role_mappings": {
-			"resource_purposes": {"gold.uc05_client_360.*": ["klantcontact", "behandeling"]},
-			"roles": {"researcher": {
-				"purposes": ["statistisch_onderzoek"],
-				"catalogs": ["sandbox"],
-				"schemas": null,
-			}},
-		}}}}
+	not purpose_allows_resource with input as grant_input(["analyst", "data_access:gold.sales"], "marketing", "sales")
+		with data.configmap as mock_grant_data
 }
 
-# Spiegel: zelfde grant + GOEDE purpose → purpose_allows_resource = true.
 test_grant_with_matching_purpose_permits_doelbinding if {
-	purpose_allows_resource with input as {
-		"context": {"identity": {
-			"user": "alice.researcher",
-			"groups": ["researcher", "data_access:gold.uc05_client_360"],
-			"extraCredentials": {"purpose": "klantcontact"},
-		}},
-		"action": {
-			"operation": "SelectFromColumns",
-			"resource": {"table": {
-				"catalogName": "gold",
-				"schemaName": "uc05_client_360",
-				"tableName": "mart_uc05_client_360",
-			}},
-		},
-	}
-		with data.configmap as {"opa-trino-bundle": {"uwv-platform": {"uwv_role_mappings": {
-			"resource_purposes": {"gold.uc05_client_360.*": ["klantcontact", "behandeling"]},
-			"roles": {"researcher": {
-				"purposes": ["statistisch_onderzoek"],
-				"catalogs": ["sandbox"],
-				"schemas": null,
-			}},
-		}}}}
+	purpose_allows_resource with input as grant_input(["analyst", "data_access:gold.sales"], "reporting", "sales")
+		with data.configmap as mock_grant_data
 }
 
-# Negatieve sanity-check: lege catalog/schema mag GEEN universele grant
-# triggeren via `data_access:.`.
 test_empty_resource_does_not_bypass if {
 	not role_allows_resource with input as {
 		"context": {"identity": {
-			"user": "alice.researcher",
-			"groups": ["researcher", "data_access:."],
+			"user": "alice.analyst",
+			"groups": ["analyst", "data_access:."],
 		}},
-		"action": {
-			"operation": "ExecuteQuery",
-		},
+		"action": {"operation": "ExecuteQuery"},
 	}
+		with data.configmap as mock_grant_data
 }
 
 test_grant_on_other_schema_does_not_apply if {
-	# Grant op uc04, query op uc05 → mismatch, geen allow.
-	not allow with input as {
-		"context": {"identity": {
-			"user": "alice.researcher",
-			"groups": ["researcher", "data_access:gold.uc04_tw_eligibility"],
-			"extraCredentials": {"purpose": "klantcontact"},
-		}},
-		"action": {
-			"operation": "SelectFromColumns",
-			"resource": {"table": {
-				"catalogName": "gold",
-				"schemaName": "uc05_client_360",
-				"tableName": "mart_uc05_client_360",
-			}},
-		},
-	}
+	not allow with input as grant_input(["analyst", "data_access:gold.finance"], "reporting", "sales")
+		with data.configmap as mock_grant_data
 }

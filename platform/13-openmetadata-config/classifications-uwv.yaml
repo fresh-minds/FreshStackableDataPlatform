@@ -10,7 +10,7 @@
 #   Confidentiality.*   classificatie-niveau (publiek/intern/vertrouwelijk/geheim)
 #   BIO.BIV.*           BIO Beschikbaarheid/Integriteit/Vertrouwelijkheid niveau
 #   LegalBasis.*        AVG-rechtsgrond per dataset
-#   Doelbinding.*       toegestane doelen (UC-04 R-AVG-06)
+#   Doelbinding.*       toegestane doelen (R-AVG-06)
 #   AI.Risk.*           AI Act risicoclassificatie
 
 classifications:
@@ -114,13 +114,13 @@ classifications:
       - name: Beleid
         description: "Beleidsondersteuning."
       - name: Externe_Levering
-        description: "Levering aan ketenpartners (UC-10, Wet SUWI)."
+        description: "Levering aan ketenpartners (Wet SUWI)."
       - name: Proactieve_Dienstverlening
         description: "Proactieve dienstverlening (Wet proactieve DV SZW)."
       - name: Kwaliteitscontrole
-        description: "Datakwaliteit / juistheidsprincipe (UC-07)."
+        description: "Datakwaliteit / juistheidsprincipe."
       - name: Planning
-        description: "Capaciteitsplanning (UC-08)."
+        description: "Capaciteitsplanning."
 
   - name: AI
     description: "AI Act risicoclassificatie + algoritmeregister-link."

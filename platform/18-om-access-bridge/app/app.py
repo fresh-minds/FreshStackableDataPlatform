@@ -29,8 +29,8 @@ Event-shape (subset van OM's webhook payload):
         "status":      "Closed",
         "resolution":  "approved" | "rejected",
         "assignees":   [{"name": "data.steward", ...}],
-        "createdBy":   "wia.beoordelaar",
-        "about":       "trino.gold.uc05_client_360.mart_uc05_client_360"
+        "createdBy":   "data.engineer",
+        "about":       "trino.gold.sales.orders"
       }
     }
 
@@ -87,7 +87,7 @@ REPLAY_WINDOW_SECONDS = int(os.environ.get("REPLAY_WINDOW_SECONDS", "300"))
 SUPPORTED_SERVICES = {"trino", "uwv-trino"}
 
 # OM ChangeEvent's `about` field wraps the entity FQN in an entity-ref
-# token, e.g. `<#E::table::uwv-trino.gold.uc11.tbl>`. The bridge accepts
+# token, e.g. `<#E::table::uwv-trino.gold.sales.orders>`. The bridge accepts
 # both wrapped and bare FQNs; this regex extracts the bare form when
 # wrapped. The entityType segment (`table` here) is not used — the
 # bridge already enforces the parent event's entityType separately.
