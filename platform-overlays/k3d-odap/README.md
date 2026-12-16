@@ -35,6 +35,7 @@ Browser / ODAP Portal (/embed/{nao,litellm,langfuse}/)
 
 | Path | Description |
 |---|---|
+| `18-om-access-bridge/` | Live-only parts of the ODAP access-request bridge: public ingress behind the portal oauth2-proxy and the public token issuer / OpenMetadata URL. |
 | `21-nao/` | `nao` analytics chat server (`getnao/nao:0.4.11`), dedicated Postgres, `oauth2-proxy`, ingresses, and seeded Trino + LiteLLM context (`context/nao_config.yaml`, `context/RULES.md`). |
 | `22-litellm/` | LiteLLM proxy + Admin UI (`/ui`), dedicated Postgres, `Service/ollama` endpoint bridge to GPU `odap-ollama`, `oauth2-proxy`, and ingresses. |
 | `23-langfuse/` | Full Langfuse v3 stack (`langfuse-web`, `langfuse-worker`, Postgres, ClickHouse, Redis, MinIO S3 event/media storage, native Keycloak OIDC). |

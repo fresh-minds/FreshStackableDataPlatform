@@ -1,0 +1,36 @@
+# Live public entry for the access-request page:
+#   https://platform.eu-sovereigndataplatform.com/access-request-api/
+# Same rules as the ODAP base ingress (platform/18-om-access-bridge/ingress.yaml):
+# only the page and /api/*, and only with a portal session, whose Keycloak
+# access token the portal's oauth2-proxy hands to the bridge.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: om-access-bridge-public
+  namespace: odap-platform
+  annotations:
+    cert-manager.io/cluster-issuer: platform-issuer
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+    nginx.ingress.kubernetes.io/proxy-body-size: 64k
+    nginx.ingress.kubernetes.io/proxy-buffer-size: 16k
+    nginx.ingress.kubernetes.io/auth-url: "http://portal.odap-platform.svc.cluster.local/oauth2/auth"
+    nginx.ingress.kubernetes.io/auth-signin: "https://$http_host/oauth2/start?rd=$escaped_request_uri"
+    nginx.ingress.kubernetes.io/auth-response-headers: "X-Auth-Request-User,X-Auth-Request-Access-Token"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: platform.eu-sovereigndataplatform.com
+      http:
+        paths:
+          - path: /access-request-api(/|$)((api/.*)?)$
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: om-access-bridge
+                port:
+                  number: 80
+  tls:
+    - hosts:
+        - platform.eu-sovereigndataplatform.com
+      secretName: platform-public-tls
