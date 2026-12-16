@@ -38,11 +38,10 @@ fi
 dag_list=$(kubectl -n "$NS" exec "$sched_pod" -c airflow -- \
   airflow dags list 2>/dev/null | tail -n +2 || true)
 
-# Cosmos LoadMode.DBT_MANIFEST genereert per-domein DAGs (silver_<domain>)
-# en per-UC gold-DAGs (gold_uc0X_*). De factory-mappen zijn aanwezig in
-# manifest.json. We verifiëren dat: (a) tenminste één silver_*-DAG bestaat,
-# (b) tenminste één gold_*-DAG bestaat, (c) de housekeeping-DAGs er staan.
-for d in lakehouse_maintenance bronze_watch governance_om_ingest; do
+# Housekeeping DAGs plus the DFU demo pipeline. The per-domain silver_* and
+# gold_uc* DAGs this test used to expect went with the use-case cleanup of
+# 2026-12-15; DFU_opensource_usage is the remaining dbt (Cosmos) pipeline.
+for d in lakehouse_maintenance bronze_watch governance_om_ingest DFU_opensource_usage; do
   if echo "$dag_list" | grep -qE "^$d\b|\\| $d *\\|"; then
     pass "DAG $d gevonden"
   else
@@ -50,16 +49,6 @@ for d in lakehouse_maintenance bronze_watch governance_om_ingest; do
   fi
 done
 
-if echo "$dag_list" | grep -qE "^silver_"; then
-  pass "Cosmos silver_<domain> DAGs aanwezig (dbt-manifest geladen)"
-else
-  fail "Geen silver_* DAGs gevonden — Cosmos heeft de dbt-manifest niet geparsed:\n$dag_list"
-fi
-if echo "$dag_list" | grep -qE "^gold_uc"; then
-  pass "Cosmos gold_uc* DAGs aanwezig"
-else
-  fail "Geen gold_uc* DAGs gevonden"
-fi
 
 # 4. Geen import-errors
 log "DAG-import errors"

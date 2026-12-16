@@ -58,10 +58,11 @@ else
   fail "Hub /hub/health gaf onverwacht: ${HEALTH_CODE:-leeg}"
 fi
 
-# 3. configurable-http-proxy /api/v1 (root proxies to Hub which 302s to /hub/login)
+# 3. configurable-http-proxy /api/v1 (root proxies to Hub which 302s to /hub/login).
+# Do not follow the redirect: it may point at an https URL.
 log "configurable-http-proxy proxy-target 200/302 (port 8000)"
 PROXY_CODE=$(kubectl -n "$NS" exec "$POD" -c hub -- \
-               python -c "import urllib.request as u; r=u.urlopen('http://127.0.0.1:8000', timeout=5); print(r.status)" \
+               python -c "import http.client as h; c=h.HTTPConnection('127.0.0.1', 8000, timeout=5); c.request('GET', '/'); print(c.getresponse().status)" \
                2>/dev/null || true)
 if [[ "$PROXY_CODE" =~ ^(200|302)$ ]]; then
   pass "proxy :8000 actief (status=$PROXY_CODE)"

@@ -136,9 +136,12 @@ if kubectl -n stackable-operators get secret secret-provisioner-tls-ca >/dev/nul
     kubectl -n uwv-platform delete configmap uwv-ca-bundle --ignore-not-found >/dev/null
     kubectl -n uwv-platform create configmap uwv-ca-bundle \
       --from-file=ca.crt="$TMP/combined.crt" >/dev/null
-    kubectl -n uwv-meta delete configmap uwv-ca-bundle --ignore-not-found >/dev/null
-    kubectl -n uwv-meta create configmap uwv-ca-bundle \
-      --from-file=ca.crt="$TMP/combined.crt" >/dev/null
+    # uwv-data: the postgres-backup CronJob uploads to MinIO over TLS.
+    for ns in uwv-meta uwv-data; do
+      kubectl -n "$ns" delete configmap uwv-ca-bundle --ignore-not-found >/dev/null
+      kubectl -n "$ns" create configmap uwv-ca-bundle \
+        --from-file=ca.crt="$TMP/combined.crt" >/dev/null
+    done
     n=$(grep -c "BEGIN CERT" "$TMP/combined.crt")
     printf '\033[1;32mOK\033[0m uwv-ca-bundle bevat nu %s certs (Mozilla + UWV + Stackable)\n' "$n"
     # Roll workloads die de bundle mounten, zodat hun proces de nieuwe file

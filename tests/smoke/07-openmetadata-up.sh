@@ -33,6 +33,11 @@ pass "OpenMetadata Ready"
 
 # 3. Init-Job complete
 log "Init-Job complete"
+# The Job is deleted some time after it finishes (ttlSecondsAfterFinished),
+# so only a Job that is still there and not Complete is a failure.
+if ! kubectl -n "$NS" get job openmetadata-init >/dev/null 2>&1; then
+  pass "openmetadata-init Job already cleaned up after finishing"
+else
 phase=$(kubectl -n "$NS" get job openmetadata-init -o jsonpath='{.status.conditions[?(@.type=="Complete")].status}' 2>/dev/null || echo "")
 if [[ "$phase" != "True" ]]; then
   log "Init-Job nog niet Complete; logs:"
@@ -40,6 +45,7 @@ if [[ "$phase" != "True" ]]; then
   fail "openmetadata-init Job niet succesvol"
 fi
 pass "openmetadata-init Job Complete"
+fi
 
 # 4. Classifications via API
 log "Classifications via REST API"
@@ -56,7 +62,8 @@ om_curl() {
       -H "Authorization: Bearer ${token}" 2>/dev/null || echo "{}"
 }
 
-classifications=$(om_curl "/api/v1/classifications")
+# limit: the default page is 10; PII sorts 11th since OM 2.x added more.
+classifications=$(om_curl "/api/v1/classifications?limit=100")
 
 for c in PII Health Confidentiality BIO LegalBasis Doelbinding AI; do
   if echo "$classifications" | grep -qE "\"name\":\\s*\"$c\""; then
