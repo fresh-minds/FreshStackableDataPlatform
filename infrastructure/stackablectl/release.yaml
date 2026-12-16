@@ -19,7 +19,7 @@ products:
     operatorVersion: 26.3.0
   hive:
     operatorVersion: 26.3.0
-  # kafka / nifi / zookeeper operators are disabled — UC11 uses S3 raw zone
+  # kafka / nifi / zookeeper operators are disabled — ingestion uses the S3 raw zone
   # + Spark file-source streaming i.p.v. een message bus. Re-enable indien
   # je een Kafka- of NiFi-CR herintroduceert (zie git history voor laatste
   # werkende manifests in platform/04-zookeeper, /06-kafka, /07-nifi).

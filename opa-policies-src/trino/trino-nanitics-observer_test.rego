@@ -35,7 +35,7 @@ _observer_input(catalog, schema, table, op) := {
 }
 
 test_observer_reads_gold if {
-	role_allows_resource with input as _observer_input("gold", "uc01_wia_funnel", "mart_uc01_wia_funnel", "SelectFromColumns")
+	role_allows_resource with input as _observer_input("gold", "verkoop", "mart_orders", "SelectFromColumns")
 		with data.configmap as _observer_configmap
 }
 
@@ -54,6 +54,6 @@ test_observer_has_no_pii_capability if {
 }
 
 test_observer_cannot_write if {
-	not allow with input as _observer_input("gold", "uc01_wia_funnel", "x", "InsertIntoTable")
+	not allow with input as _observer_input("gold", "verkoop", "x", "InsertIntoTable")
 		with data.configmap as _observer_configmap
 }

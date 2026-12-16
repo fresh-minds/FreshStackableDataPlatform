@@ -1,7 +1,7 @@
 # Dependabot config — automated dependency updates.
 #
 # Why each ecosystem:
-#   pip (3 directories)    : data-generation, docs-build, scripts venv
+#   pip (2 directories)    : docs-build, scripts venv
 #   npm                    : portal (Astro/React) + portal/scripts (Node sync)
 #   github-actions         : keep CI actions up-to-date
 #   terraform              : Azure + StackIT providers + module versions
@@ -18,19 +18,6 @@
 version: 2
 updates:
   # ---------- Python ----------
-  - package-ecosystem: pip
-    directory: /data-generation
-    schedule:
-      interval: weekly
-      day: monday
-      time: "06:00"
-      timezone: Europe/Amsterdam
-    open-pull-requests-limit: 5
-    labels: [dependencies, python]
-    groups:
-      python-minor-patch:
-        update-types: [minor, patch]
-
   - package-ecosystem: pip
     directory: / # requirements-docs.txt at repo root
     schedule:

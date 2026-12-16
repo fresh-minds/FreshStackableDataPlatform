@@ -157,7 +157,7 @@ policies:
           - "s3:ListMultipartUploadParts"
       # 1b. WRITE — legacy bron-specifieke CSV-staging (mc CLI / Airflow watcher).
       # Behouden zodat `mc cp … incoming/<bron>/…` blijft werken voor
-      # bestaande klanttevredenheid/focus_billing flows.
+      # bestaande bron-specifieke flows.
       - effect: Allow
         resources:
           - "arn:aws:s3:::uwv-staging/incoming/*"

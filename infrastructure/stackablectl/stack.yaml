@@ -14,7 +14,7 @@ stacks:
       Bevat: Hive Metastore, Spark, Trino, OPA, Airflow, Superset.
       OpenMetadata wordt apart via Helm geïnstalleerd
       (zie infrastructure/helm/openmetadata/values.yaml).
-      Kafka/NiFi/ZooKeeper zijn uitgeschakeld; UC11 gebruikt S3 raw zone
+      Kafka/NiFi/ZooKeeper zijn uitgeschakeld; ingestie gebruikt de S3 raw zone
       i.p.v. een message bus.
     stackableRelease: uwv-platform-26.3
     labels:

@@ -5,7 +5,7 @@
 # wordt automatisch getriggerd via `workflow_run` zodra deze CD groen is.
 #
 # Path-filter: alleen runnen als iets verandert dat het cluster-state
-# beïnvloedt. Doc-only of data-generation changes triggeren géén deploy.
+# beïnvloedt. Doc-only changes triggeren géén deploy.
 #
 # Vereiste secret: STACKIT_SA_KEY — het volledige service-account key JSON
 # (zoals gedownload uit de StackIT portal of via `stackit service-account key

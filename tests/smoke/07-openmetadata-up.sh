@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke test 07 — OpenMetadata draait, classifications + glossary geladen.
+# Smoke test 07 — OpenMetadata draait, classifications geladen.
 #
 # Voorwaarden:
 #   - infrastructure/helm/opensearch + openmetadata Helm installed (uwv-meta ns)
@@ -63,27 +63,6 @@ for c in PII Health Confidentiality BIO LegalBasis Doelbinding AI; do
     pass "classification '$c' aanwezig"
   else
     fail "classification '$c' ontbreekt"
-  fi
-done
-
-# 5. Glossary CGM
-log "Glossary CGM"
-gloss=$(om_curl "/api/v1/glossaries")
-if echo "$gloss" | grep -qE "\"name\":\\s*\"CGM\""; then
-  pass "glossary 'CGM' aanwezig"
-else
-  fail "glossary 'CGM' ontbreekt"
-fi
-
-# 6. Sample CGM-terms
-log "CGM-terms sample"
-terms=$(om_curl "/api/v1/glossaryTerms?glossary=CGM&limit=50")
-for t in Aanvraag Beoordeling Cliënt IKV Uitkering; do
-  # CGM-term heeft FQN `CGM.<name>` in OM
-  if echo "$terms" | grep -qE "\"name\":\\s*\"$t\""; then
-    pass "term CGM.$t aanwezig"
-  else
-    log "  [warn] term CGM.$t niet gevonden — kan zijn dat init-Job nog niet alle posts deed"
   fi
 done
 

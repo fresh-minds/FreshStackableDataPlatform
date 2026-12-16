@@ -16,10 +16,9 @@ draaien doet geen schade.
 | [`render-trino-catalogs.py`](render-trino-catalogs.py) | `make render-catalogs` | Render Trino-catalog templates op basis van `platform-config.yaml` (delta vs iceberg). |
 | [`deploy-platform.sh`](deploy-platform.sh) | `make deploy-platform` | Pas `platform/00`..`15` toe in volgorde. |
 | [`build-opa-bundle.sh`](build-opa-bundle.sh) | `make opa-bundle` | Test + bundle Rego-policies en sync ze naar `platform/10-opa/policies/`. |
-| [`seed.sh`](seed.sh) | `make seed` | Genereer + laad synthetische data via een Kubernetes Job (10k cliënten default). |
 | [`run-smoke-tests.sh`](run-smoke-tests.sh) | `make smoke` / `make test` | Run alle smoke-tests onder `tests/smoke/`. |
 | [`clean.sh`](clean.sh) | `make clean` | Verwijder de k3d-cluster volledig. |
-| [`full-deploy.sh`](full-deploy.sh) | — | Alles-in-één: cluster + bootstrap + deploy + seed + smoke. |
+| [`full-deploy.sh`](full-deploy.sh) | — | Alles-in-één: cluster + bootstrap + deploy + smoke. |
 
 ## Operationeel
 
@@ -58,7 +57,6 @@ make doctor              # check tooling
 make cluster             # k3d cluster create
 make bootstrap           # helm charts
 make deploy-platform     # alle platform/-manifests
-make seed                # synthetische data
 make smoke               # rook-tests
 ```
 

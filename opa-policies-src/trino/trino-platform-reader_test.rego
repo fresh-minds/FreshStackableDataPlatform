@@ -20,7 +20,7 @@ _reader_configmap := {"opa-trino-bundle": {"uwv-platform": {"uwv_role_mappings":
 		"break_glass": false,
 	}},
 	"resource_purposes": {
-		"gold.uc01_wia_funnel.*": ["sturingsinfo"],
+		"gold.verkoop.*": ["sturingsinfo"],
 		"sensitive.wajong.*": ["reintegratie", "behandeling"],
 	},
 	"sensitive_columns": {},
@@ -41,7 +41,7 @@ test_reader_reads_bronze if {
 }
 
 test_reader_reads_gold if {
-	allow with input as _reader_input("gold", "uc01_wia_funnel", "mart_uc01_wia_funnel_daily", "SelectFromColumns")
+	allow with input as _reader_input("gold", "verkoop", "mart_orders_daily", "SelectFromColumns")
 		with data.configmap as _reader_configmap
 }
 
@@ -55,15 +55,15 @@ test_reader_demo_fallback_without_groups if {
 		"context": {"identity": {"user": "demo"}},
 		"action": {"operation": "SelectFromColumns", "resource": {"table": {
 			"catalogName": "gold",
-			"schemaName": "uc01_wia_funnel",
-			"tableName": "mart_uc01_wia_funnel_daily",
+			"schemaName": "verkoop",
+			"tableName": "mart_orders_daily",
 		}}},
 	}
 		with data.configmap as _reader_configmap
 }
 
 test_reader_denied_writes if {
-	not allow with input as _reader_input("gold", "uc01_wia_funnel", "x", "InsertIntoTable")
+	not allow with input as _reader_input("gold", "verkoop", "x", "InsertIntoTable")
 		with data.configmap as _reader_configmap
 	not allow with input as _reader_input("bronze", "uwv", "x", "DropTable")
 		with data.configmap as _reader_configmap

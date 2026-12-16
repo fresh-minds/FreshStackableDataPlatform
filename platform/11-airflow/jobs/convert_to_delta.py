@@ -86,7 +86,7 @@ def validate_inputs() -> None:
         fail(f"target_table {TARGET_TABLE!r} ongeldig (snake_case verwacht)")
     if PARTITION_COL and not IDENTIFIER_RE.match(PARTITION_COL):
         fail(f"partition_col {PARTITION_COL!r} ongeldig (snake_case verwacht)")
-    # Bescherming: alleen uploads/ — geen klanttevredenheid/focus paden.
+    # Bescherming: alleen uploads/ — geen bron-specifieke incoming/-paden.
     if not OBJECT_KEY.startswith("uploads/"):
         fail(f"object_key {OBJECT_KEY!r} valt niet onder uploads/")
     if ".." in OBJECT_KEY or "//" in OBJECT_KEY:

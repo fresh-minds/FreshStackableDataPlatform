@@ -37,9 +37,9 @@ repos:
     rev: v0.6.9
     hooks:
       - id: ruff
-        files: '^(data-generation|spark-jobs|platform/11-airflow/dags|ci/scripts)/'
+        files: '^(platform/11-airflow/dags|ci/scripts)/'
       - id: ruff-format
-        files: '^(data-generation|spark-jobs|platform/11-airflow/dags|ci/scripts)/'
+        files: '^(platform/11-airflow/dags|ci/scripts)/'
 
   - repo: https://github.com/shellcheck-py/shellcheck-py
     rev: v0.10.0.1

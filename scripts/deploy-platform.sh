@@ -21,17 +21,6 @@ require_context
 log "Rendering Trino catalogs (TABLE_FORMAT=${TABLE_FORMAT:-from-config})"
 python3 "$ROOT/scripts/render-trino-catalogs.py"
 
-# Spark-jobs sync — kustomize kan niet uit ../../<dir> laden zonder
-# load-restrictor=None, dus we kopieren naar platform/08-spark/scripts/.
-log "Syncing spark-jobs/ -> platform/08-spark/scripts/"
-mkdir -p "$ROOT/platform/08-spark/scripts"
-cp "$ROOT/spark-jobs/streaming_files_to_lakehouse.py" "$ROOT/platform/08-spark/scripts/"
-cp "$ROOT/spark-jobs/lib/lakehouse_io.py"             "$ROOT/platform/08-spark/scripts/"
-# WIA bronze→silver→gold demo (parallel-Spark-pad naast dbt).
-cp "$ROOT/spark-jobs/seed_bronze_wia.py"              "$ROOT/platform/08-spark/scripts/"
-cp "$ROOT/spark-jobs/batch_silver_wia.py"             "$ROOT/platform/08-spark/scripts/"
-cp "$ROOT/spark-jobs/batch_gold_wia.py"               "$ROOT/platform/08-spark/scripts/"
-
 # Bootstrap dev-placeholder secrets for layers that need them. Same pattern
 # as the om-bridge target in the Makefile: only generate if missing, so a
 # re-run never clobbers real values. Skipping these would crash 17-multica
@@ -74,7 +63,7 @@ LAYERS=(
   "platform/01-secrets"
   "platform/02-authentication"
   "platform/03-storage"
-  # 04-zookeeper, 06-kafka, 07-nifi disabled — UC11 leest uit s3a://uwv-raw/
+  # 04-zookeeper, 06-kafka, 07-nifi disabled — ingestie leest uit s3a://uwv-raw/
   "platform/05-hive-metastore"
   "platform/08-spark"
   "platform/09-trino"
@@ -316,7 +305,7 @@ T=$(curl -fsS -d "client_id=admin-cli" -d "username=kcadmin" -d "password=uwv-de
 [ -z "$T" ] && { echo "Keycloak admin login faalde"; exit 0; }
 A="Authorization: Bearer $T"
 KC=http://localhost:8080
-for u in platform.admin wia.beoordelaar wajong.arbeidsdeskundige data.engineer; do
+for u in platform.admin data.engineer; do
   KCUID=$(curl -fsS -H "$A" "$KC/admin/realms/uwv/users?username=$u" 2>/dev/null | grep -oE "\"id\":\"[^\"]*\"" | head -1 | cut -d"\"" -f4)
   [ -z "$KCUID" ] && continue
   curl -sS -X PUT -H "$A" -H "Content-Type: application/json" "$KC/admin/realms/uwv/users/$KCUID" \
@@ -467,13 +456,7 @@ log "Unpause UWV DAGs (governance/ingest/transform/maintenance)"
 # `exec` failure here aborts the whole script. Use a `Ready` check.
 if kubectl -n uwv-platform wait --for=condition=Ready pod/uwv-airflow-scheduler-default-0 --timeout=1s >/dev/null 2>&1; then
   kubectl -n uwv-platform exec uwv-airflow-scheduler-default-0 -c airflow -- bash -c '
-for dag in bronze_watch \
-           silver_persoon silver_polisadm silver_ww silver_wia \
-           silver_wajong silver_zw silver_crm silver_fez silver_klantcontact \
-           gold_uc01_wia_funnel gold_uc04_tw_eligibility gold_uc05_client_360 \
-           gold_uc06_lastprognose gold_uc07_dq_polisadm gold_uc09_reint_effect \
-           gold_uc_klant_tev_klanttevredenheid \
-           governance_om_ingest bewaartermijn_enforcer lakehouse_maintenance; do
+for dag in bronze_watch governance_om_ingest bewaartermijn_enforcer lakehouse_maintenance; do
   airflow dags unpause "$dag" >/dev/null 2>&1 || true
 done
 echo "DAGs unpaused (skipped any that don'\''t exist yet — parse delay is normal)"

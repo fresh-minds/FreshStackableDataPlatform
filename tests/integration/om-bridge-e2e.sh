@@ -24,10 +24,12 @@ set -euo pipefail
 OM_NS="${OM_NS:-uwv-meta}"
 KC_NS="${KC_NS:-uwv-auth}"
 BRIDGE_NS="${BRIDGE_NS:-uwv-platform}"
-REQUESTER="${E2E_REQUESTER:-researcher}"
+REQUESTER="${E2E_REQUESTER:-data.engineer}"
 ASSIGNEE="${E2E_ASSIGNEE:-data.steward}"
-ASSET_FQN="${E2E_ASSET_FQN:-trino.gold.uc05_client_360.mart_uc05_client_360}"
-EXPECTED_ROLE="data_access:gold.uc05_client_360"
+# Asset moet in OpenMetadata bestaan; zet E2E_ASSET_FQN op een tabel in jouw cluster.
+ASSET_FQN="${E2E_ASSET_FQN:?zet E2E_ASSET_FQN=trino.<catalog>.<schema>.<table>}"
+_fqn_rest="${ASSET_FQN#trino.}"
+EXPECTED_ROLE="data_access:${_fqn_rest%.*}"
 OM_PF_PORT="${OM_PF_PORT:-18586}"
 KC_PF_PORT="${KC_PF_PORT:-18081}"
 

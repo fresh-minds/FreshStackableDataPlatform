@@ -27,7 +27,7 @@ _nao_configmap := {"opa-trino-bundle": {"uwv-platform": {"uwv_role_mappings": {
 	}},
 	# A purpose-gated mart: only readable by a role whose mandated purpose
 	# includes "sturingsinfo". nao_agent passes via the wildcard purpose.
-	"resource_purposes": {"gold.uc01_wia_funnel.*": ["sturingsinfo"]},
+	"resource_purposes": {"gold.verkoop.*": ["sturingsinfo"]},
 	"sensitive_columns": {},
 }}}}
 
@@ -41,7 +41,7 @@ _nao_input(catalog, schema, table, op) := {
 }
 
 test_nao_reads_gold if {
-	role_allows_resource with input as _nao_input("gold", "uc01_wia_funnel", "mart_uc01_wia_funnel", "SelectFromColumns")
+	role_allows_resource with input as _nao_input("gold", "verkoop", "mart_orders", "SelectFromColumns")
 		with data.configmap as _nao_configmap
 }
 
@@ -65,14 +65,14 @@ test_nao_no_pii if {
 }
 
 test_nao_cannot_write if {
-	not allow with input as _nao_input("gold", "uc01_wia_funnel", "x", "InsertIntoTable")
+	not allow with input as _nao_input("gold", "verkoop", "x", "InsertIntoTable")
 		with data.configmap as _nao_configmap
 }
 
 # Full allow-chain: wildcard purpose lets nao read a purpose-gated mart
 # (role + doelbinding both satisfied) without declaring a purpose header.
 test_nao_allow_reads_gated_mart if {
-	allow with input as _nao_input("gold", "uc01_wia_funnel", "mart_uc01_wia_funnel", "SelectFromColumns")
+	allow with input as _nao_input("gold", "verkoop", "mart_orders", "SelectFromColumns")
 		with data.configmap as _nao_configmap
 }
 
@@ -80,16 +80,16 @@ test_nao_allow_reads_gated_mart if {
 # the matching purpose (proves the gate is real, not globally open).
 test_gated_mart_denied_without_purpose if {
 	not allow with input as {
-		"context": {"identity": {"user": "x", "groups": ["fez_analist"]}},
-		"action": {"operation": "SelectFromColumns", "resource": {"table": {"catalogName": "gold", "schemaName": "uc01_wia_funnel", "tableName": "mart_uc01_wia_funnel"}}},
+		"context": {"identity": {"user": "x", "groups": ["verkoop_analist"]}},
+		"action": {"operation": "SelectFromColumns", "resource": {"table": {"catalogName": "gold", "schemaName": "verkoop", "tableName": "mart_orders"}}},
 	}
 		with data.configmap as {"opa-trino-bundle": {"uwv-platform": {"uwv_role_mappings": {
-			"roles": {"fez_analist": {
+			"roles": {"verkoop_analist": {
 				"catalogs": ["gold"], "schemas": null, "purposes": ["actuarie", "beleid"],
 				"can_see_pii": false, "can_see_medical": false, "can_see_bankrekening": false,
 				"regio_filter": false, "break_glass": false,
 			}},
-			"resource_purposes": {"gold.uc01_wia_funnel.*": ["sturingsinfo"]},
+			"resource_purposes": {"gold.verkoop.*": ["sturingsinfo"]},
 			"sensitive_columns": {},
 		}}}}
 }

@@ -2,9 +2,9 @@
 
 Status: **flow-design beschreven; geen geautomatiseerde import in fase 4.**
 
-In de referentie-implementatie wordt de raw-zone gevuld door
-[`data-generation/load_to_s3.py`](../../../data-generation/load_to_s3.py)
-(S3-pad; NiFi/Kafka-operators staan uit in deze release).
+In de referentie-implementatie wordt de raw-zone gevuld door bestanden
+in `s3a://uwv-raw/` en CSV-uploads via de portal (S3-pad; NiFi/Kafka-
+operators staan uit in deze release).
 NiFi-flows volgen in fase 5+ — dit document legt vast hoe ze ontworpen zijn,
 zodat de REST-API-deploy direct kan starten. **NiFi heeft géén publieke
 Ingress meer** — flows zijn as-code (process-group JSON in deze repo) en
