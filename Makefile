@@ -55,7 +55,7 @@ bootstrap: ## Installeer Helm-charts: cert-manager, MinIO, Postgres, Keycloak, S
 	bash scripts/bootstrap.sh --mode=$(MODE)
 
 .PHONY: deploy-platform
-deploy-platform: render-catalogs portal-image dbt-image jupyter-image nanitics-image multica-daemon-image ## Deploy alle platform-manifests onder platform/ (mode-aware)
+deploy-platform: render-catalogs portal-image dbt-image jupyter-image ## Deploy alle platform-manifests onder platform/ (mode-aware)
 	bash scripts/deploy-platform.sh --mode=$(MODE)
 
 .PHONY: deploy
@@ -78,22 +78,6 @@ jupyter-image: ## Build uwv-platform/jupyter-kernel:dev (JupyterLab + uwv_lab he
 	docker build -t uwv-platform/jupyter-kernel:dev -f infrastructure/jupyter/kernel-python/Dockerfile .
 	k3d image import uwv-platform/jupyter-kernel:dev -c $(CLUSTER_NAME)
 	@echo "[jupyter-image] image gebouwd + geïmporteerd (mode=$(MODE))."
-
-.PHONY: nanitics-image
-nanitics-image: ## Build uwv-platform/nanitics-observatory:dev (FastAPI + nanitics SDK + watcher). Skipped voor aks.
-	@if [ "$(MODE)" = "aks" ]; then echo "[nanitics-image] mode=aks: skip — pull from registry (TODO: aks-nanitics-publish target)"; exit 0; fi
-	bash platform/19-nanitics-observatory/build-and-load.sh
-	@echo "[nanitics-image] image gebouwd + geïmporteerd (mode=$(MODE))."
-
-.PHONY: multica-daemon-image
-multica-daemon-image: ## Build uwv-platform/multica-daemon:dev (multica CLI + Codex bound to Foundry). Skipped voor aks.
-	@if [ "$(MODE)" = "aks" ]; then echo "[multica-daemon-image] mode=aks: skip — pull from registry (TODO: aks-multica-daemon-publish target)"; exit 0; fi
-	bash platform/20-multica-daemon/build-and-load.sh
-	@echo "[multica-daemon-image] image gebouwd + geïmporteerd (mode=$(MODE))."
-
-.PHONY: multica-bootstrap
-multica-bootstrap: ## Na een Multica-reset: workspace + labels seeden, watcher configmap bijwerken, watcher rollen. Idempotent.
-	bash scripts/multica-bootstrap.sh $(MULTICA_BOOTSTRAP_ARGS)
 
 .PHONY: portal-publish-dbt-docs
 portal-publish-dbt-docs: dbt-docs-offline portal-image ## Genereer dbt-docs → bake in portal-image → rollout (k3d)

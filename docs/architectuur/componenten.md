@@ -242,34 +242,6 @@ Logs (Vector) + search-backend voor OpenMetadata.
 - **URL:** [Live UI ↗](https://opensearch.uwv-platform.local:8443)
 - **Gebruikt door:** `platform_admin`, `data_steward`
 
-## Agents & AI-tooling
-
-_Coördinatie van coding agents (Multica) plus de in-cluster agent-runtime (Nanitics Observatory)._
-
-### Multica { #multica }
-
-!!! abstract "Wat doet Multica?"
-    Taken toewijzen aan coding agents; voortgang volgen. Agents draaien op je laptop.
-
-**Laag:** `ai-agents` · **Stage:** `agents` · **Prometheus job:** `multica-backend`
-
-Coördinatie van coding agents (Claude Code, Codex, Copilot CLI, …) — taken, voortgang, skills.
-
-- **URL:** [Live UI ↗](https://multica.uwv-platform.local:8443)
-- **Gebruikt door:** `platform_admin`, `data_engineer`
-
-### Nanitics Observatory { #nanitics }
-
-!!! abstract "Wat doet Nanitics Observatory?"
-    Bekijk watcher-runs (span tree, LLM-calls, tool-calls) en triggert handmatige investigations.
-
-**Laag:** `ai-agents` · **Stage:** `agents` · **Prometheus job:** _niet gemonitord_
-
-In-cluster agent-runtime + trace-viewer. Watcher monitort het platform en filed issues naar Multica.
-
-- **URL:** [Live UI ↗](https://nanitics.uwv-platform.local:8443/api/observatory/)
-- **Gebruikt door:** `platform_admin`, `data_engineer`
-
 
 ## Rol-matrix { #rol-matrix }
 
@@ -278,8 +250,8 @@ referentie-implementatie via de portal-shortcuts naar de UI van het
 component wordt gestuurd. Een lege cel betekent dat de rol normaliter geen
 directe toegang nodig heeft (toegang kan alsnog via JIT/break-glass).
 
-| Rol | keycloak | nifi | kafka | minio | hive | spark | trino | opa | superset | openmetadata | dbt-docs | jupyter | airflow | prometheus | grafana | opensearch | multica | nanitics |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `data_steward` | ✓ |  |  |  |  |  | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
-| `data_engineer` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ |  | ✓ |  | ✓ | ✓ |
-| `platform_admin` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Rol | keycloak | nifi | kafka | minio | hive | spark | trino | opa | superset | openmetadata | dbt-docs | jupyter | airflow | prometheus | grafana | opensearch |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `data_steward` | ✓ |  |  |  |  |  | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |
+| `data_engineer` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |
+| `platform_admin` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |

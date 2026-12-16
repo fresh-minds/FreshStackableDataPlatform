@@ -19,9 +19,7 @@ export type ComponentId =
   | 'jupyter'
   | 'prometheus'
   | 'grafana'
-  | 'opensearch'
-  | 'multica'
-  | 'nanitics';
+  | 'opensearch';
 
 // Legacy "layer" — fijne granulariteit voor de oude card-tag.
 export type ComponentLayer =
@@ -375,43 +373,6 @@ export const components: PlatformComponent[] = [
     prometheusJob: 'opensearch',
     rolesUsing: ['platform_admin', 'data_steward'],
   },
-  {
-    id: 'multica',
-    name: 'Multica',
-    layer: 'ai-agents',
-    stage: 'agents',
-    // Dev-loop-lane: coördineert coding agents (Claude Code/Codex/Copilot CLI/…)
-    // die op de laptop van de developer draaien — de server houdt taken,
-    // voortgang en skills bij. Niet hetzelfde als Nanitics (runtime).
-    short: 'Coördinatie van coding agents (Claude Code, Codex, Copilot CLI, …) — taken, voortgang, skills.',
-    purpose: 'Taken toewijzen aan coding agents; voortgang volgen. Agents draaien op je laptop.',
-    icon: '/icons/brand/multica.svg',
-    url: 'https://multica.uwv-platform.local:8443',
-    // Cross-origin op eigen subdomein achter oauth2-proxy; behoeft alleen
-    // dat ingress X-Frame-Options niet zet.
-    embed: { mode: 'subdomain' },
-    prometheusJob: 'multica-backend',
-    rolesUsing: ['platform_admin', 'data_engineer'],
-  },
-  {
-    id: 'nanitics',
-    name: 'Nanitics Observatory',
-    layer: 'ai-agents',
-    stage: 'agents',
-    // Runtime-lane: in-cluster FastAPI + Nanitics SDK met vier demo-agents
-    // (ReAct/ReWOO/Reflexion/LATS) plús een platform-watcher die periodiek
-    // Prometheus/K8s-events/OpenSearch leest en bevindingen als Multica-tasks
-    // filed in `platform-ops`. URL wijst naar de Observatory trace-viewer;
-    // /chat is een tweede entry voor handmatige watcher-triggers.
-    short: 'In-cluster agent-runtime + trace-viewer. Watcher monitort het platform en filed issues naar Multica.',
-    purpose: 'Bekijk watcher-runs (span tree, LLM-calls, tool-calls) en triggert handmatige investigations.',
-    // Geen eigen brand-svg; valt terug op het generieke agents-stage-icoon
-    // tot er een Nanitics-logo aan public/icons/brand/ is toegevoegd.
-    icon: '/icons/stage/agents.svg',
-    url: 'https://nanitics.uwv-platform.local:8443/api/observatory/',
-    embed: { mode: 'subdomain' },
-    rolesUsing: ['platform_admin', 'data_engineer'],
-  },
 ];
 
 export function componentsForRole(role: string): PlatformComponent[] {
@@ -566,10 +527,6 @@ export const stages: StageMeta[] = [
   { id: 'pipeline',       title: 'Pipeline-orkestratie',     blurb: 'Wat draait wanneer, in welke volgorde, met welke afhankelijkheid.',     icon: '/icons/stage/pipeline.svg',       kind: 'overlay',       category: 'pipeline' },
   { id: 'observability',  title: 'Observability',            blurb: 'Metrics, logs en alerts om de gezondheid van het platform te zien.',    icon: '/icons/stage/observability.svg',  kind: 'overlay',       category: 'observability' },
   { id: 'identity',       title: 'Identiteit & Toegang',     blurb: 'SSO regelt wie wat mag — elk onderdeel checkt het token.',              icon: '/icons/stage/identity.svg',       kind: 'side',          category: 'identity' },
-  // Agents-lane: Multica coördineert coding-agents (dev-loop, op de laptop
-  // van de developer), Nanitics Observatory is de in-cluster runtime + trace-
-  // viewer voor platform-watcher-agents. Beide zijn onderdeel van het platform.
-  { id: 'agents',         title: 'Agents & AI-tooling',      blurb: 'Coördinatie van coding agents (Multica) plus de in-cluster agent-runtime (Nanitics Observatory).', icon: '/icons/stage/agents.svg',         kind: 'overlay',       category: 'agents' },
 ];
 
 export function stageById(id: ComponentStage): StageMeta | undefined {

@@ -8,8 +8,8 @@ package trino
 # role data inline with `with data.configmap` so they are hermetic and do
 # not depend on how `opa test` mounts the data file.
 #
-# Mirrors trino-nanitics-observer_test.rego — nao_agent has the same
-# read-only aggregate scope but a distinct principal for audit attribution.
+# nao_agent has a read-only aggregate scope and its own principal for audit
+# attribution.
 
 _nao_configmap := {"opa-trino-bundle": {"uwv-platform": {"uwv_role_mappings": {
 	"roles": {"nao_agent": {

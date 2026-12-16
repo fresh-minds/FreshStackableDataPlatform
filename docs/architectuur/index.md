@@ -120,15 +120,6 @@ SSO regelt wie wat mag — elk onderdeel checkt het token.
 |---|---|---|
 | [Keycloak](componenten.md#keycloak) | OIDC-identity provider — single sign-on en MFA voor alle componenten. | Eén keer inloggen, overal toegang volgens je rol. MFA en audit-log centraal. |
 
-### Agents & AI-tooling { #agents }
-
-Coördinatie van coding agents (Multica) plus de in-cluster agent-runtime (Nanitics Observatory).
-
-| Component | Verantwoordelijkheid | Doel |
-|---|---|---|
-| [Multica](componenten.md#multica) | Coördinatie van coding agents (Claude Code, Codex, Copilot CLI, …) — taken, voortgang, skills. | Taken toewijzen aan coding agents; voortgang volgen. Agents draaien op je laptop. |
-| [Nanitics Observatory](componenten.md#nanitics) | In-cluster agent-runtime + trace-viewer. Watcher monitort het platform en filed issues naar Multica. | Bekijk watcher-runs (span tree, LLM-calls, tool-calls) en triggert handmatige investigations. |
-
 
 ## Verder lezen
 

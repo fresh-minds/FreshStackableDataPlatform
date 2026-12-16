@@ -934,8 +934,8 @@ en [`opa-policies-src/data/uwv_role_mappings.json`](https://github.com/fresh-min
 
 {matrix}
 
-Een ✓ in `keycloak` betekent dat alle rollen erover SSO'en. Voor `multica`,
-`prometheus`, en sommige observability-componenten beperken we toegang
+Een ✓ in `keycloak` betekent dat alle rollen erover SSO'en. Voor
+`prometheus` en sommige observability-componenten beperken we toegang
 expliciet tot platform-rollen.
 """
 

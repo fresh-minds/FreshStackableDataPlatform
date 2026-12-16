@@ -21,42 +21,6 @@ require_context
 log "Rendering Trino catalogs (TABLE_FORMAT=${TABLE_FORMAT:-from-config})"
 python3 "$ROOT/scripts/render-trino-catalogs.py"
 
-# Bootstrap dev-placeholder secrets for layers that need them. Same pattern
-# as the om-bridge target in the Makefile: only generate if missing, so a
-# re-run never clobbers real values. Skipping these would crash 17-multica
-# on first apply (Postgres + backend deployments reference the secrets).
-log "Multica: ensure dev-placeholder secrets exist (idempotent)"
-kubectl create namespace uwv-platform --dry-run=client -o yaml | kubectl apply -f - >/dev/null
-if ! kubectl -n uwv-platform get secret multica-postgres >/dev/null 2>&1; then
-  PG_PW=$(openssl rand -hex 24)
-  kubectl -n uwv-platform create secret generic multica-postgres \
-    --from-literal=POSTGRES_PASSWORD="$PG_PW"
-  kubectl -n uwv-platform create secret generic multica-backend \
-    --from-literal=JWT_SECRET="$(openssl rand -hex 32)" \
-    --from-literal=DATABASE_URL="postgres://multica:${PG_PW}@multica-postgres:5432/multica?sslmode=disable"
-  ok "multica-postgres + multica-backend secrets seeded (dev values)"
-else
-  log "multica secrets already present — skipping seed"
-fi
-
-# Out-of-band secrets for 19-nanitics-observatory and 20-multica-daemon.
-# These CANNOT be auto-seeded (Foundry key is the operator's Azure asset;
-# Multica PAT must be minted in the UI). Warn loudly if missing so the
-# operator knows the watcher / daemon pods will crash-loop until they
-# are provisioned — but don't fail the deploy, since the rest of the
-# platform comes up independently and the pods recover on their own
-# once the Secrets land.
-check_optional_secret() {
-  local name="$1" component="$2" hint="$3"
-  if ! kubectl -n uwv-platform get secret "$name" >/dev/null 2>&1; then
-    warn "${component}: Secret '${name}' not found — pod will crash-loop until provisioned. ${hint}"
-  fi
-}
-check_optional_secret "nanitics-azure-foundry" "19-nanitics-observatory" \
-  "See platform/19-nanitics-observatory/secret.yaml for the kubectl create command."
-check_optional_secret "multica-daemon-auth" "20-multica-daemon" \
-  "Mint a PAT in Multica UI (Settings → API Tokens), then platform/20-multica-daemon/secret-token.yaml has the kubectl recipe."
-
 # Volgorde van applicatie. Per directory een README.md (TODO fase 2+).
 LAYERS=(
   "platform/00-namespaces"
@@ -74,20 +38,12 @@ LAYERS=(
   "platform/14-monitoring"
   "platform/15-portal"
   "platform/16-jupyter"
-  "platform/17-multica"
-  "platform/19-nanitics-observatory"
-  "platform/20-multica-daemon"
 )
 # NB: 18-om-access-bridge is NOT in this LAYERS array — it needs the OM
 # JWT seeded into its Secret before deploy, plus a Keycloak-client +
 # OM-subscription setup pass. We call `make deploy-om-bridge` at the
 # end of this script (after openmetadata-admin secret exists). Set
 # SKIP_OM_BRIDGE=1 to opt out.
-#
-# 19-nanitics-observatory and 20-multica-daemon land here despite needing
-# out-of-band secrets, because the secrets can't be auto-seeded (operator
-# decisions) and the pods give clear error messages while waiting. The
-# check_optional_secret calls above surface the warning at deploy time.
 
 for layer in "${LAYERS[@]}"; do
   if [[ ! -d "$ROOT/$layer" ]]; then

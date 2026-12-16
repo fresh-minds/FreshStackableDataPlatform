@@ -18,7 +18,7 @@ export type ItemType =
 // Service slug — must match a filename in portal/public/icons/brand/.
 export type ServiceSlug =
   | 'airflow' | 'dbt' | 'grafana' | 'hive' | 'jupyter' | 'kafka'
-  | 'keycloak' | 'minio' | 'multica' | 'nanitics' | 'nao' | 'nifi'
+  | 'keycloak' | 'minio' | 'nao' | 'nifi'
   | 'opa' | 'openmetadata' | 'opensearch' | 'prometheus'
   | 'spark' | 'superset' | 'trino';
 
@@ -74,11 +74,9 @@ export const EXPLORE: ExploreCategory[] = [
   },
   {
     title: 'AI & Agents',
-    sub:   'Coding agents, analytics-AI, observatory',
+    sub:   'Analytics-AI',
     items: [
-      { type: 'agent', service: 'multica',  title: 'Multica',  subtitle: 'Coding agents (dev-loop)',     href: '/embed/multica/' },
       { type: 'agent', service: 'nao',      title: 'nao',      subtitle: 'Natural-language → SQL chat',  href: '/embed/nao/' },
-      { type: 'agent', service: 'nanitics', title: 'Nanitics', subtitle: 'Agent observability + traces', href: '/embed/nanitics/' },
     ],
   },
   {

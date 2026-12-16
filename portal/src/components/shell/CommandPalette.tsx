@@ -30,7 +30,7 @@ type CmdkType =
 
 type ServiceSlug =
   | 'airflow' | 'dbt' | 'grafana' | 'hive' | 'jupyter' | 'kafka'
-  | 'keycloak' | 'minio' | 'multica' | 'nao' | 'nifi' | 'opa' | 'openmetadata'
+  | 'keycloak' | 'minio' | 'nao' | 'nifi' | 'opa' | 'openmetadata'
   | 'opensearch' | 'prometheus' | 'spark' | 'superset' | 'trino';
 
 interface CmdkItem {
@@ -48,7 +48,7 @@ const VALID_TYPES: ReadonlySet<string> = new Set<CmdkType>([
 ]);
 const VALID_SERVICES: ReadonlySet<string> = new Set<ServiceSlug>([
   'airflow', 'dbt', 'grafana', 'hive', 'jupyter', 'kafka',
-  'keycloak', 'minio', 'multica', 'nao', 'nifi', 'opa', 'openmetadata',
+  'keycloak', 'minio', 'nao', 'nifi', 'opa', 'openmetadata',
   'opensearch', 'prometheus', 'spark', 'superset', 'trino',
 ]);
 
@@ -82,7 +82,7 @@ function cloudHref(href: string): string {
   if (!tld) return href;
   const m = href.match(/:\/\/([a-z0-9-]+)\.uwv-platform\.local(:8443)?/);
   // freshminds kloont álle ingresses — geen keep-local-uitzonderingen daar.
-  if (m && tld !== 'freshminds.freshstackable.com' && ['multica', 'nanitics', 'nao'].includes(m[1])) {
+  if (m && tld !== 'freshminds.freshstackable.com' && ['nao'].includes(m[1])) {
     return href;
   }
   return href.replace(/:\/\/([a-z0-9-]+)\.uwv-platform\.local(:8443)?/g, '://$1.' + tld);

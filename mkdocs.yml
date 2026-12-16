@@ -32,9 +32,6 @@ exclude_docs: |
   /README.md
   /README.md.bak
   /_snippets/*
-  # agents/ hoort bij de nog-niet-afgeronde AI-agents-feature (eigen branch);
-  # uitgesloten tot die feature + nav-sectie samen landen.
-  /agents/*
 
 # Tekstinhoud is Nederlands; technische identifiers (paden, kolomnamen,
 # tool-namen) blijven Engels (zie docs/README.md § Conventies).
@@ -196,9 +193,6 @@ nav:
       - Redesign-inventaris: redesign-inventory.md
       - Handleidingen — index: handleidingen/README.md
       - Handboek (alle rollen gebundeld): handleidingen/00-handboek.md
-      - Exploraties — Multica vs Nanitics: explorations/multica-vs-nanitics.md
-      - Exploraties — Multica Foundry: explorations/multica-foundry.md
-      - Exploraties — Wachter design: explorations/wachter-design.md
   - Tags: tags.md
 
 extra:

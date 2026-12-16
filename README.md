@@ -27,7 +27,7 @@ Een Kubernetes-native lakehouse + analytics-stack:
 - **Catalog/governance/lineage/DQ**: OpenMetadata, met een self-service [om-access-bridge](platform/18-om-access-bridge/) (OM task-approval → Keycloak realm-role → OPA grant).
 - **AuthN**: Keycloak (OIDC).
 - **Portal**: Astro/React workspace-shell die alle service-UIs embed onder één URL ([`portal/`](portal/), [`platform/15-portal/`](platform/15-portal/)).
-- **Agent-tooling**: Multica server + Nanitics observatory (zie [`platform/17-multica/`](platform/17-multica/), [`platform/19-nanitics-observatory/`](platform/19-nanitics-observatory/), [`platform/20-multica-daemon/`](platform/20-multica-daemon/)). Exploratory, niet aangesloten op de governance-flow.
+- **AI-agent**: nao — natuurlijke taal → SQL op Trino, read-only (zie [`platform/21-nao/`](platform/21-nao/)).
 - **Logs/metrics/tracing**: Vector + Prometheus; OpenSearch single-node gedeeld voor logs en OM-search. OpenTelemetry-tracing is bekabeld voor support op Trino/Airflow maar nog niet aangesloten op een backend.
 
 Stackable Data Platform-operators in deze release (zie [`infrastructure/stackablectl/release.yaml`](infrastructure/stackablectl/release.yaml)): **airflow, commons, hive, listener, opa, secret, spark-k8s, superset, trino**. NiFi/Kafka/ZooKeeper zijn in [`release.yaml`](infrastructure/stackablectl/release.yaml) **uitgecommentarieerd** — UC-11 vraagt ze niet en ze besparen ~2 vCPU + 4 GiB op k3d.

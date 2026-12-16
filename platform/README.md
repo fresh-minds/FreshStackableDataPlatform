@@ -26,10 +26,7 @@ nummers. `scripts/deploy-platform.sh` past de mappen in deze volgorde toe.
 | 14 | [monitoring](14-monitoring/README.md) | Cross-cutting reliability: PrometheusRules, ServiceMonitors, OpenSearch-ILM. | Prometheus via `infrastructure/helm/` |
 | 15 | [portal](15-portal/README.md) | Rol-aware workspace-shell — embedt alle service-UI's onder één URL. | 00, 02 |
 | 16 | [jupyter](16-jupyter/README.md) | UWV Lab — JupyterHub + KubeSpawner; notebook-werkplek op bronze/silver/gold/sensitive met Git-integratie. | 00, 02, 03, 05, 09 |
-| 17 | [multica](17-multica/README.md) | Multica-coördinatieserver voor coding agents. Exploratory — niet in de governance-flow. | 00, 02 |
 | 18 | [om-access-bridge](18-om-access-bridge/README.md) | Self-service data-access: OpenMetadata task-approval → Keycloak realm-role → OPA-grant (ADR-0008). | 02, 10, 13, OpenMetadata |
-| 19 | [nanitics-observatory](19-nanitics-observatory/README.md) | In-cluster agent-runtime + trace-viewer; watcher filed issues naar Multica. Dev-only. | 00, 02 |
-| 20 | [multica-daemon](20-multica-daemon/README.md) | Multica agent-runtime daemon — compute voor door Multica-taken gespawnde agents. | 00, 17 |
 | 21 | [nao](21-nao/README.md) | Natural-language analytics agent — natuurlijke taal → SQL op Trino, met chat-UI. Dev-only. | 00, 02, 09 |
 
 > **Gaten in de nummering (04, 06, 07).** ZooKeeper (`04`), Kafka (`06`) en

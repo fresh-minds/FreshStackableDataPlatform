@@ -5,8 +5,7 @@ namespace: uwv-platform
 
 # Note on secrets:
 #   secrets.template.yaml is a TEMPLATE showing the expected keys. It is
-#   deliberately NOT listed below — same pattern as 17-multica and
-#   19-nanitics-observatory. Apply real values out-of-band:
+#   deliberately NOT listed below. Apply real values out-of-band:
 #
 #     kubectl -n uwv-platform create secret generic nao-postgres \
 #       --from-literal=POSTGRES_PASSWORD="$(openssl rand -hex 24)" \

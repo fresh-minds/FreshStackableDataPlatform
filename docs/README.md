@@ -43,9 +43,8 @@ voor de index.
 
 - **Taal:** Nederlands voor inhoudelijke content; Engels voor technische
   identifiers (paden, kolomnamen, tool-namen). **Uitzondering:** README's van
-  geïntegreerde third-party tools (`platform/17-multica`,
-  `platform/19-nanitics-observatory`, `platform/20-multica-daemon`,
-  `platform/21-nao`) mogen Engels blijven, in lijn met hun upstream-docs.
+  geïntegreerde third-party tools (bv. `platform/21-nao`) mogen Engels
+  blijven, in lijn met hun upstream-docs.
 - **ADR-format:** numbered, immutable. Een nieuwe beslissing krijgt een
   nieuw ADR; de oude wordt niet bewerkt maar als "superseded by" gemarkeerd.
 - **Use-case-format:** scope, CGM-entiteiten, doelbinding, legal_basis,

@@ -62,9 +62,7 @@ const SECTION_BY_ID: Record<string,
   opensearch:   'observability',
   // Dashboarding (BI / consumption-laag)
   superset:     'dashboarding',
-  // AI (coding-agents + watcher-runtime + analytics-agent)
-  multica:      'ai',
-  nanitics:     'ai',
+  // AI (analytics-agent)
   nao:          'ai',
   // keycloak / opa → default 'workspace'
 };
@@ -90,8 +88,7 @@ function trackTypeFor(id: string): string {
     case 'kafka':
     case 'nifi':
     case 'dbt':
-    case 'dbt-docs':
-    case 'multica':       return 'pipeline';
+    case 'dbt-docs':      return 'pipeline';
     default:              return 'dashboard';
   }
 }
@@ -268,7 +265,7 @@ const trackHref = deepLink
     if (!targetTld) return;
     // freshminds kloont álle ingresses — geen KEEP_LOCAL-uitzonderingen daar.
     const KEEP_LOCAL = targetTld === 'freshminds.freshstackable.com'
-      ? [] : ['multica', 'nanitics', 'nao'];
+      ? [] : ['nao'];
 
     function rewriteHref(href: string): string {
       const m = href.match(/:\/\/([a-z0-9-]+)\.uwv-platform\.local(:8443)?/);
@@ -305,7 +302,7 @@ const trackHref = deepLink
   // ─── Iframe load / failure UX ───
   // Cross-origin iframes geven ons geen toegang tot contentDocument, maar
   // 'load' vuurt wel zodra de browser response heeft ontvangen — ook na
-  // intermediate SSO-redirects (multica → keycloak → callback → /).
+  // intermediate SSO-redirects (service → keycloak → callback → /).
   //   - load event binnen 15s → spinner weg
   //   - timeout zonder load → toon "blocked"-fallback met
   //     "open in nieuw tabblad"-knop

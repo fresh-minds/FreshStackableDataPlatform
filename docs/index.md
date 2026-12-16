@@ -32,7 +32,7 @@ met NORA, AVG, BIO/BIO2, NIS2 en de AI Act.
 
     ---
 
-    18 componenten over 9 lagen — van ingestie
+    16 componenten over 8 lagen — van ingestie
     tot consumptie, met identity, observability en governance als
     cross-cutting lanen.
 
