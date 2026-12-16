@@ -217,51 +217,15 @@ def upsert_om_user(
         ):
             log(f"  = {username}")
             return
-        # JSON-Patch update — alleen de gewijzigde velden vervangen.
-        ops = []
-        if existing.get("displayName") != display:
-            ops.append(
-                {
-                    "op": "replace" if existing.get("displayName") else "add",
-                    "path": "/displayName",
-                    "value": display,
-                }
-            )
-        if existing.get("email") != email:
-            ops.append(
-                {
-                    "op": "replace" if existing.get("email") else "add",
-                    "path": "/email",
-                    "value": email,
-                }
-            )
-        if needs_readonly_role and readonly_role_id:
-            ops.append(
-                {
-                    "op": "replace" if existing_role_ids else "add",
-                    "path": "/roles",
-                    "value": [{"id": readonly_role_id, "type": "role"}],
-                }
-            )
-        if not ops:
-            log(f"  = {username}")
-            return
-        upd = requests.patch(
-            f"{OM_URL}/api/v1/users/{existing['id']}",
-            headers={
-                **OM_HEADERS,
-                "Content-Type": "application/json-patch+json",
-            },
-            data=json.dumps(ops),
-            timeout=15,
-        )
-        if upd.status_code in (200, 201):
-            log(f"  ~ {username} (geupdate)")
-        else:
-            log(
-                f"  ! update {username} status={upd.status_code} "
-                f"body={upd.text[:150]}"
-            )
+        # No update. This job runs as a bot, and OpenMetadata 2.x lets a bot
+        # change neither displayName (DefaultBotPolicy: EditDisplayName
+        # deny) nor email (immutable through PATCH). The PATCH failed with
+        # 403 every night; report the difference instead. The user, or an
+        # admin, can change the display name in OpenMetadata.
+        changed = [f for f, new, old in (("displayName", display, existing.get("displayName")),
+                                         ("email", email, existing.get("email"))) if new != old]
+        log(f"  = {username} (differs from Keycloak: {', '.join(changed)}; "
+            "a bot may not change it in OpenMetadata)")
         return
     log(f"  ! {username} status={r.status_code} body={r.text[:200]}")
 
