@@ -798,7 +798,7 @@ en logs een stuk eenvoudiger. Alle componenten houden zich hieraan.
 | `gold.<uc_id>.<artifact>` | `gold.verkoop_kpi.daily_kpi`, `gold.klantprofiel.profile` |
 | `sensitive.<domain>.<entity>` | `sensitive.medisch.diagnose` |
 
-Domein-codes: `ww`, `wia`, `wajong`, `crm`, `fez`, `polisadm`, `smz`.
+Domein-codes: kort, lowercase, één per bronsysteem of business-domein (bv. `verkoop`, `klant`).
 
 ## dbt-modellen
 
@@ -808,8 +808,8 @@ Domein-codes: `ww`, `wia`, `wajong`, `crm`, `fez`, `polisadm`, `smz`.
 
 Voorbeelden:
 
-- `stg_wia_aanvraag.sql` — staging-laag
-- `int_wia_funnel_daily.sql` — intermediate
+- `stg_verkoop_order.sql` — staging-laag
+- `int_verkoop_order_daily.sql` — intermediate
 - `mart_verkoop_kpi_daily.sql` — mart (gold)
 
 ## Kafka-topics
@@ -820,9 +820,9 @@ uwv.<domain>.<event>
 
 Voorbeelden:
 
-- `uwv.wia.aanvraag`
-- `uwv.wia.beoordeling`
-- `uwv.ww.uitkering`
+- `uwv.verkoop.order_geplaatst`
+- `uwv.verkoop.order_geleverd`
+- `uwv.klant.contact`
 
 ## DNS
 
