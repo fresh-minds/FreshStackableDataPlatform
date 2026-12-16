@@ -12,7 +12,12 @@ source:
       # zetten de shared Postgres onder druk. Voor een synthetic-data
       # reference-platform is een lichtere sample voldoende om
       # null-fractie + distinct-count + value-distribution te demonstreren.
-      profileSample: 5
+      # OM 2.1 replaced `profileSample` with profileSampleConfig.
+      profileSampleConfig:
+        sampleConfigType: STATIC
+        config:
+          profileSampleType: PERCENTAGE
+          profileSample: 5
       # Auto-PII-classification is GEEN onderdeel meer van Profiler in
       # OM 1.5+ (incl. 1.12.8). `processPiiSensitive` faalt overal — zowel
       # onder sourceConfig.config als onder processor.config — met

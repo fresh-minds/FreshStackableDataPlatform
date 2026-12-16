@@ -1,0 +1,15 @@
+# OpenSearch for OpenMetadata — aks-specific overrides.
+persistence:
+  storageClass: "managed-csi"
+  size: 20Gi
+resources:
+  requests:
+    cpu: 500m
+    memory: 2Gi
+  limits:
+    cpu: 2000m
+    memory: 4Gi
+opensearchJavaOpts: >-
+  -Xms2g -Xmx2g
+  -XX:+UseG1GC
+  -Djava.awt.headless=true

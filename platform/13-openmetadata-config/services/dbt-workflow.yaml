@@ -18,7 +18,7 @@ source:
         dbtSecurityConfig:
           awsAccessKeyId: uwvadmin
           awsSecretAccessKey: ${MINIO_SECRET_KEY}
-          awsRegion: eu-nl-1
+          awsRegion: us-east-1  # OM >= 2.1 accepts only real AWS region names; MinIO ignores the region
           endPointURL: https://minio.uwv-platform.svc.cluster.local:9000
         dbtPrefixConfig:
           dbtBucketName: uwv-meta

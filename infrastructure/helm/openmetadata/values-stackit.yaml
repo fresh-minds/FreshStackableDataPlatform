@@ -44,4 +44,7 @@ openmetadata:
 extraInitContainers: []
 extraVolumes: []
 extraVolumeMounts: []
-extraEnvs: []
+extraEnvs:
+  # Required by OpenMetadata >= 2.1 for custom-oidc (see values.yaml).
+  - name: CUSTOM_OIDC_AUTHENTICATION_PROVIDER_NAME
+    value: "Keycloak"

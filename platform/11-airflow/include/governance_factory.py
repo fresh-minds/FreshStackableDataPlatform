@@ -47,7 +47,7 @@ DEFAULT_ARGS = {
     "execution_timeout": timedelta(minutes=20),
 }
 
-OM_INGESTION_IMAGE = "openmetadata/ingestion:1.12.8"
+OM_INGESTION_IMAGE = "openmetadata/ingestion:2.1.2"
 
 
 def _om_env_vars() -> list[V1EnvVar]:
@@ -96,9 +96,12 @@ def _om_ingest_task(
         namespace="uwv-platform",
         image=OM_INGESTION_IMAGE,
         cmds=["bash", "-c"],
-        # envsubst rendert ${VAR}-references uit de YAML op runtime.
+        # Render the ${VAR} references of the YAML at runtime. Python, not
+        # envsubst: the ingestion image has no gettext since OM 2.x.
         arguments=[
-            f"envsubst < {workflow_yaml} > /tmp/run.yaml && "
+            "python -c 'import os, sys; "
+            "sys.stdout.write(os.path.expandvars(open(sys.argv[1]).read()))' "
+            f"{workflow_yaml} > /tmp/run.yaml && "
             f"metadata {subcommand} -c /tmp/run.yaml"
         ],
         env_vars=_om_env_vars(),

@@ -16,7 +16,7 @@ source:
       awsConfig:
         awsAccessKeyId: uwvadmin
         awsSecretAccessKey: ${MINIO_SECRET_KEY}
-        awsRegion: eu-nl-1
+        awsRegion: us-east-1  # OM >= 2.1 accepts only real AWS region names; MinIO ignores the region
         endPointURL: https://minio.uwv-platform.svc.cluster.local:9000
   sourceConfig:
     config:
@@ -27,6 +27,10 @@ source:
           - uwv-silver
           - uwv-meta
           - uwv-staging
+      # The minio service is shared: the DFU demo ingests uwv-raw into it.
+      # With the default (true) this workflow soft-deletes every container
+      # outside the filter above, including the demo's (seen 2026-12-16).
+      markDeletedContainers: false
 sink:
   type: metadata-rest
   config: {}

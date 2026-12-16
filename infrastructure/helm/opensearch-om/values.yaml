@@ -1,0 +1,60 @@
+---
+# OpenSearch 3.x dedicated to OpenMetadata's search indexes.
+#
+# OpenMetadata 2.1 needs OpenSearch 3.4.0 or newer. The shared
+# `opensearch` release (2.x) keeps serving the Vector logs, Grafana
+# and OpenSearch Dashboards; it is not upgraded, so the log pipeline
+# is untouched. Everything in this cluster can be rebuilt from the
+# OpenMetadata database with a reindex (cron-reindex), so it carries
+# no data of its own.
+#
+# Chart opensearch/opensearch 3.11.0 = OpenSearch 3.10.1, the version
+# OpenMetadata's own openmetadata-dependencies 2.1.2 chart pins.
+clusterName: opensearch-om
+nodeGroup: master
+masterService: opensearch-om
+fullnameOverride: opensearch-om
+singleNode: true
+replicas: 1
+roles:
+  - master
+  - ingest
+  - data
+  - remote_cluster_client
+resources:
+  requests:
+    cpu: 200m
+    memory: 1536Mi
+  limits:
+    cpu: 1000m
+    memory: 2560Mi
+opensearchJavaOpts: >-
+  -Xms1g -Xmx1g
+  -XX:+UseG1GC
+  -Djava.awt.headless=true
+config:
+  opensearch.yml: |
+    cluster.name: opensearch-om
+    network.host: 0.0.0.0
+    plugins.security.disabled: true
+    # OpenMetadata's search queries exceed the 1024 default.
+    indices.query.bool.max_clause_count: 4096
+persistence:
+  enabled: true
+securityConfig:
+  enabled: false
+extraEnvs:
+  - name: DISABLE_SECURITY_PLUGIN
+    value: "true"
+  - name: DISABLE_INSTALL_DEMO_CONFIG
+    value: "true"
+  - name: bootstrap.memory_lock
+    value: "false"
+service:
+  type: ClusterIP
+  httpPort: 9200
+  transportPort: 9300
+sysctl:
+  enabled: false
+sysctlInit:
+  enabled: false

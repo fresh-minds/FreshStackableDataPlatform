@@ -58,10 +58,11 @@ die de OM-container via `JAVA_TOOL_OPTIONS` activeert. Op AKS is dit niet nodig
 
 ### Chart-quirks die we werken om
 
-Drie issues in de upstream `open-metadata/openmetadata` chart (huidig
-geïnstalleerd: **1.12.8**; oorspronkelijk gevonden op 1.5.0 en op 1.12.8
-nog steeds aanwezig) die [`scripts/bootstrap.sh`](../../scripts/bootstrap.sh)
-na de install moet opvangen:
+Issues in the upstream `open-metadata/openmetadata` chart (installed:
+**2.1.2**, upgraded from 1.12.8 on 2026-12-16; see
+[UPGRADE-2.1.md](../../infrastructure/helm/openmetadata/UPGRADE-2.1.md))
+die [`scripts/bootstrap.sh`](../../scripts/bootstrap.sh) of de values
+moeten opvangen:
 
 1. **`mysql-secrets` hardcoded.** Chart verwacht een Secret met key
    `openmetadata-mysql-password`, ook als de database `postgres` is. Wordt
@@ -74,7 +75,14 @@ na de install moet opvangen:
    quote | b64enc }}`, waardoor `{}` als de string `"{}"` in de env-var
    belandt en Jackson faalt op cast naar `LinkedHashMap`. Bootstrap patcht
    het Secret na de install zodat de env-var letterlijk `{}` is en herstart
-   de pod.
+   de pod. **Fixed in chart 2.1.2** (no more `quote`): with
+   `customParams: "{}"` the patch is now a no-op.
+4. **`providerName` (2.1+).** OpenMetadata 2.1 requires a provider name for
+   `custom-oidc`; the chart has no value for it, so
+   [`values.yaml`](../../infrastructure/helm/openmetadata/values.yaml) sets
+   `CUSTOM_OIDC_AUTHENTICATION_PROVIDER_NAME` in `extraEnvs`. That only seeds
+   a fresh install: on an existing one the setting lives in the database
+   (see UPGRADE-2.1.md).
 
 ## Apply
 
