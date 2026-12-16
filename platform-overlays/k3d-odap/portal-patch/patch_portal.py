@@ -2,7 +2,8 @@
 """Surgically adds nao, LiteLLM, and Langfuse embed pages, sidebar rail links,
 +New shortcut, and homepage tiles to the live ODAP Portal static bundle, and
 removes the Trino tile, the Multica/Nanitics pages, the business personas and
-Power BI."""
+Power BI, and points /access-request/ at the data-product request page of
+om-access-bridge."""
 
 import json
 import os
@@ -42,6 +43,16 @@ EMBEDS = [
     },
 ]
 
+def deactivate_superset(page):
+    """The template is Superset's own page: its rail marks Dashboarding and the
+    Superset link as the current page."""
+    # The Dashboarding link still points at Power BI here; step 6 re-points it.
+    page = re.sub(r'<a class="rail-link rail-link--active"(?=[^>]*data-section="dashboarding")',
+                  '<a class="rail-link"', page)
+    return page.replace('class="rail-sublink rail-sublink--active" href="/embed/superset/"',
+                        'class="rail-sublink" href="/embed/superset/"')
+
+
 for e in EMBEDS:
     out_dir = ROOT / "embed" / e["id"]
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -56,7 +67,12 @@ for e in EMBEDS:
         '"subtitle":"Dashboards and SQL Lab — primary UI for most end users."',
         f'"subtitle":"{e["subtitle"]}"',
     )
-    page = page.replace('"/embed/superset/"', f'"/embed/{e["id"]}/"')
+    # Only the page's own record: a bare '"/embed/superset/"' also matched the
+    # rail, which then sent "Superset" to this page (fixed 2026-12-16).
+    page = page.replace('"href":"/embed/superset/"', f'"href":"/embed/{e["id"]}/"')
+    page = page.replace('class="embed-service-icon" src="/icons/brand/superset.svg"',
+                        f'class="embed-service-icon" src="/icons/brand/{e["id"]}.svg"')
+    page = deactivate_superset(page)
 
     # Auto-switch iframe src + fallback link when accessed on *.odap.local
     host_switch = f"""<script>
@@ -133,7 +149,13 @@ for html_path in ROOT.rglob("*.html"):
     txt = html_path.read_text(encoding="utf-8")
     orig = txt
     if DASH_END_ANCHOR in txt and 'data-section="ai-agents"' not in txt:
-        txt = txt.replace(DASH_END_ANCHOR, DASH_END_ANCHOR + AI_RAIL, 1)
+        rail = AI_RAIL
+        page_id = html_path.parent.name if html_path.parent.parent == ROOT / "embed" else None
+        if page_id in ("nao", "litellm", "langfuse"):  # highlight the current page
+            rail = rail.replace('class="rail-link" href="/embed/nao/"', 'class="rail-link rail-link--active" href="/embed/nao/"', 1)
+            rail = rail.replace(f'class="rail-sublink" href="/embed/{page_id}/"',
+                                f'class="rail-sublink rail-sublink--active" href="/embed/{page_id}/"', 1)
+        txt = txt.replace(DASH_END_ANCHOR, DASH_END_ANCHOR + rail, 1)
     if CREATE_PANEL_ANCHOR in txt and '<b>Ask nao</b>' not in txt:
         txt = txt.replace(CREATE_PANEL_ANCHOR, CREATE_PANEL_ANCHOR + NEW_MENU_ITEM, 1)
     if "'spark': 'spark'" in txt and "'nao': 'nao'" not in txt:
@@ -354,11 +376,60 @@ for rel, pairs in PROSE.items():
         txt = txt.replace(old, new)
     path.write_text(txt, encoding="utf-8")
 
-ar = ROOT / "access-request/index.html"
-txt = ar.read_text(encoding="utf-8")
-txt, n = re.subn(r'(<datalist id="ar-asset-suggestions"[^>]*>).*?(</datalist>)', r"\1 \2", txt, flags=re.S)
-assert n == 1, "access-request datalist not found"
-ar.write_text(txt, encoding="utf-8")
+# 7. Data-product access requests (2026-12-16, ADR-0011 in the ODAP repo).
+#    /access-request/ was the v1 form: table level, users typed their own user
+#    name, and the v2 bridge no longer serves its endpoint. The page now embeds
+#    the bridge's request page /access-request-api/. That page is on the
+#    portal's own host, so the iframe is same-origin (CSP frame-src 'self') and
+#    works on platform.odap.local and the public domain alike.
+AR_URL = "/access-request-api/"
+(ICONS_DIR / "access-request.svg").write_text(  # a key
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#0ea5e9" stroke-width="2" '
+    'stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/>'
+    '<path d="M10.7 12.3 21 2M16 7l3 3M14 9l2 2"/></svg>',
+    encoding="utf-8",
+)
+page = deactivate_superset((ROOT / "embed/superset/index.html").read_text(encoding="utf-8"))
+for old, new in [
+    ("https://superset.eu-sovereigndataplatform.com/", AR_URL),
+    ("Apache Superset", "Data access requests"),
+    ('"key":"embed:superset"', '"key":"embed:access-request"'),
+    ('"service":"superset"', '"service":"access-request"'),
+    ('"type":"dashboard"', '"type":"table"'),
+    ('"subtitle":"Dashboards and SQL Lab — primary UI for most end users."',
+     '"subtitle":"Ask the owners of a data product for access"'),
+    ('"href":"/embed/superset/"', '"href":"/access-request/"'),
+    ('class="embed-service-icon" src="/icons/brand/superset.svg"',
+     'class="embed-service-icon" src="/icons/brand/access-request.svg"'),
+    ('<a class="rail-link" href="/embed/openmetadata/"', '<a class="rail-link rail-link--active" href="/embed/openmetadata/"'),
+]:
+    assert old in page, f"access-request page: {old!r} not in the Superset template"
+    page = page.replace(old, new)
+page = page.replace("https://superset.eu-sovereigndataplatform.com", AR_URL.rstrip("/"))
+(ROOT / "access-request/index.html").write_text(page, encoding="utf-8")
+
+AR_TILE = (
+    ' <a class="v2-tile" href="/access-request/" data-type="table" data-astro-cid-kv2muwof>'
+    ' <span class="v2-tile-brand" aria-hidden="true" data-astro-cid-kv2muwof><img src="/icons/brand/access-request.svg" alt="" width="24" height="24" loading="lazy" data-astro-cid-kv2muwof></span>'
+    ' <span class="v2-tile-body" data-astro-cid-kv2muwof><span class="v2-tile-row" data-astro-cid-kv2muwof><span class="v2-tile-title" data-astro-cid-kv2muwof>Data access</span></span>'
+    ' <span class="v2-tile-subtitle" data-astro-cid-kv2muwof>Request access to a data product</span>'
+    ' <span class="v2-tile-meta" data-astro-cid-kv2muwof><span class="v2-type-chip" data-type="table" data-astro-cid-kv2muwof>request</span></span></span></a>'
+)
+OM_TILE = re.compile(r'<a class="v2-tile" href="/embed/openmetadata/".*?</a>', re.S)
+idx_txt = idx_path.read_text(encoding="utf-8")
+idx_txt, n = OM_TILE.subn(lambda m: m.group(0) + AR_TILE, idx_txt, count=1)
+assert n == 1, "OpenMetadata tile not found on the homepage"
+idx_path.write_text(idx_txt, encoding="utf-8")
+
+NEW_MENU_OLD = "<b>Request access</b><em>Catalog or schema</em>"
+menu_count = 0
+for path in ROOT.rglob("*.html"):
+    txt = path.read_text(encoding="utf-8")
+    if NEW_MENU_OLD in txt:
+        path.write_text(txt.replace(NEW_MENU_OLD, "<b>Request access</b><em>To a data product</em>"), encoding="utf-8")
+        menu_count += 1
+assert menu_count > 0, "+ New → Request access not found"
+print(f"Access requests: /access-request/ embeds {AR_URL}; homepage tile; + New on {menu_count} pages.")
 
 print(f"Removed business personas and Power BI ({pbi_count} pages had Power BI links).")
 
