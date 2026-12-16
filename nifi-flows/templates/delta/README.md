@@ -36,14 +36,11 @@ worden via `kubectl port-forward` geïmporteerd, niet via een UI.
 
 ## Per-domein flows (voor fase 5)
 
-| Flow | Bron-mock | Topic |
+Eén flow per bron/domein, volgens dit patroon:
+
+| Flow | Bron | Topic |
 |---|---|---|
-| `wia-ingest` | SyntheticHTTPSource (data-generation/k8s/seed-job) | `uwv.wia.aanvraag` |
-| `ww-ingest` | idem | `uwv.ww.aanvraag` |
-| `wajong-ingest` | idem | `uwv.wajong.dossier` |
-| `polisadm-ingest` | idem | `uwv.polisadm.ikv` |
-| `crm-ingest` | idem | `uwv.crm.contact` |
-| `fez-ingest` | idem | `uwv.fez.uitkeringslast` |
+| `<domein>-ingest` | bestanden in `s3a://uwv-raw/<domein>/` of een HTTP-bron | `uwv.<domein>.<event>` |
 
 ## Delta-schrijven? Nee — Spark doet dat
 
@@ -71,7 +68,7 @@ curl -k -u "data.engineer:..." \
 # Per flow: import process group via JSON
 curl -k -u "data.engineer:..." \
   -X POST "https://localhost:8443/nifi-api/process-groups/<root-id>/process-groups/upload" \
-  -F "process-group-import-json=@wia-ingest.json"
+  -F "process-group-import-json=@<domein>-ingest.json"
 ```
 
 Concrete `*.json` flow-definities komen in fase 5 wanneer de bron-mocks
