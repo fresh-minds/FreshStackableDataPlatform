@@ -4,8 +4,8 @@ package trino
 #
 # Een gebruiker met realm-role `data_access:<catalog>.<schema>` krijgt
 # toegang op die catalog + schema, ongeacht zijn primaire rol-mapping.
-# Het webhook-pad (`om-access-bridge`) is de enige bron van deze rollen —
-# zie ADR-0008 voor de approval-flow.
+# om-access-bridge is de enige bron van deze rollen — zie ADR-0008 voor de
+# approval-flow. Grants op een data product staan in trino-access-grants.rego.
 #
 # Twee uitbreidingen op de basis-policies:
 #   1. role_allows_resource: een grant-rol matched de target catalog/schema
@@ -25,9 +25,15 @@ grant_role_for_resource := concat("", [
 	resource_schema,
 ])
 
-# Heeft de user een grant-rol die de huidige resource dekt?
+# Heeft de user een grant-rol die de huidige resource dekt? Uit het token
+# (groups) of uit de grants die om-access-bridge publiceert per Trino-user
+# (trino-access-grants.rego).
 has_data_access_grant if {
 	grant_role_for_resource in user_roles
+}
+
+has_data_access_grant if {
+	grant_role_for_resource in granted_roles
 }
 
 # --- uitbreiding van role_allows_resource ------------------------------

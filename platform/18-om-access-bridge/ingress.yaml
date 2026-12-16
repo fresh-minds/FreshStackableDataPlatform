@@ -1,29 +1,31 @@
-# Exposes de access-request-API onder hetzelfde origin als de portal
-# (https://platform.uwv-platform.local) zodat browser-form-POSTs same-origin
-# zijn (geen CORS-preflight nodig). Webhook + replay-endpoints blijven
-# *intern* — alleen /api/request wordt extern bereikbaar.
+# Public entry: https://platform.uwv-platform.local:8443/access-request-api/
 #
-# Pad-design:
-#   /access-request-api/api/request → bridge /api/request
-#   /access-request-api/health      → bridge /health
-#
-# Rewrite knippt de prefix er af en stuurt de rest naar de bridge.
+# Only the request page and /api/* are exposed, and only to users with a
+# portal session: nginx asks the portal's oauth2-proxy (/oauth2/auth) and
+# forwards the user's Keycloak access token, which the bridge verifies.
+# OpenMetadata calls the webhook in-cluster
+# (http://om-access-bridge.uwv-platform.svc.cluster.local/webhooks/om), so
+# /webhooks and /health are not routed here.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: om-access-bridge
   namespace: uwv-platform
   annotations:
+    nginx.ingress.kubernetes.io/use-regex: "true"
     nginx.ingress.kubernetes.io/rewrite-target: /$2
     nginx.ingress.kubernetes.io/proxy-body-size: 64k
     nginx.ingress.kubernetes.io/proxy-buffer-size: 16k
+    nginx.ingress.kubernetes.io/auth-url: "http://portal.uwv-platform.svc.cluster.local/oauth2/auth"
+    nginx.ingress.kubernetes.io/auth-signin: "https://$http_host/oauth2/start?rd=$escaped_request_uri"
+    nginx.ingress.kubernetes.io/auth-response-headers: "X-Auth-Request-User,X-Auth-Request-Access-Token"
 spec:
   ingressClassName: nginx
   rules:
     - host: platform.uwv-platform.local
       http:
         paths:
-          - path: /access-request-api(/|$)(.*)
+          - path: /access-request-api(/|$)((api/.*)?)$
             pathType: ImplementationSpecific
             backend:
               service:

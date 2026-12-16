@@ -1,17 +1,12 @@
 #!/usr/bin/env bash
-# Smoke test 10 — OM → Keycloak access-bridge draait en weert
-# ongesigneerde webhooks.
+# Smoke test 10: the OpenMetadata access bridge (ADR-0008) runs and is wired up.
 #
-# Voorwaarden:
-#   - make deploy-om-bridge gedraaid (Deployment + Service in uwv-platform ns)
-#   - Keycloak `om-access-bridge`-client in realm-uwv (realm-uwv.json)
-#
-# Wat we checken:
+# Checks:
 #   1. Deployment Ready
-#   2. /health endpoint retourneert 200 met expected JSON
-#   3. POST /webhooks/om zonder HMAC-header → 401 (security-default)
-#   4. Keycloak Admin API: client `om-access-bridge` bestaat met
-#      serviceAccountsEnabled: true (proxy voor "realm-import is gelopen")
+#   2. /health is ok and a reconcile round has run without error
+#   3. POST /webhooks/om without an X-OM-Signature -> 401
+#   4. ConfigMap opa-access-grants exists and is picked up by the OPA bundle
+#   5. Keycloak client om-access-bridge exists
 set -euo pipefail
 
 NS="${NS:-uwv-platform}"
@@ -47,7 +42,11 @@ echo "$health" | grep -q '"status":"ok"' \
   || fail "/health onverwacht: $health"
 echo "$health" | grep -q '"realm":"uwv"' \
   || fail "/health mist realm-veld: $health"
-pass "/health = ok (realm=uwv)"
+echo "$health" | grep -q '"last_error":null' \
+  || fail "the last reconcile round failed: $health"
+echo "$health" | grep -Eq '"runs":[1-9]' \
+  || fail "no reconcile round has run yet: $health"
+pass "/health = ok (realm=uwv), reconcile runs"
 
 # --- 3. POST zonder HMAC → 401 -------------------------------------------
 log "POST /webhooks/om zonder X-OM-Signature → 401 verwacht"
@@ -62,7 +61,16 @@ if [[ "$code" != "401" ]]; then
 fi
 pass "ongesigneerde webhook geweigerd (401)"
 
-# --- 4. Keycloak client bestaat -----------------------------------------
+# --- 4. OPA grants ConfigMap ---------------------------------------------
+log "ConfigMap opa-access-grants (label opa.stackable.tech/bundle=true)"
+label=$(kubectl -n "$NS" get cm opa-access-grants \
+  -o jsonpath='{.metadata.labels.opa\.stackable\.tech/bundle}' 2>/dev/null || echo "")
+[[ "$label" == "true" ]] || fail "ConfigMap opa-access-grants missing or not labelled for the OPA bundle"
+kubectl -n "$NS" get cm opa-access-grants -o jsonpath='{.data.data\.json}' | grep -q '"data_products"' \
+  || fail "opa-access-grants has no grants document yet (has the bridge reconciled?)"
+pass "opa-access-grants present and published"
+
+# --- 5. Keycloak client bestaat -----------------------------------------
 log "Keycloak: client om-access-bridge bestaat"
 # Haal kcadmin-token in cluster via curl tegen Keycloak.
 if ! kubectl -n "$AUTH_NS" get pod keycloak-0 >/dev/null 2>&1; then
@@ -70,7 +78,7 @@ if ! kubectl -n "$AUTH_NS" get pod keycloak-0 >/dev/null 2>&1; then
 else
   found=$(kubectl -n "$AUTH_NS" exec keycloak-0 -c keycloak -- bash -c '
     T=$(curl -fsS -d "client_id=admin-cli" -d "username=kcadmin" \
-      -d "password=uwv-dev-only-CHANGE-ME-2026" -d "grant_type=password" \
+      -d "password=uwv-dev-only-CHANGE-ME" -d "grant_type=password" \
       http://localhost:8080/realms/master/protocol/openid-connect/token 2>/dev/null \
       | sed "s/.*access_token\":\"\([^\"]*\)\".*/\1/")
     [ -z "$T" ] && { echo "no-token"; exit 0; }

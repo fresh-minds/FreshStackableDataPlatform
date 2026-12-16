@@ -1,0 +1,20 @@
+# Trino grants from approved OpenMetadata Data Access Requests.
+#
+# The Stackable OPA bundle builder serves every ConfigMap with label
+# opa.stackable.tech/bundle=true; OPA sees key data.json of this one as
+# data.configmap["opa-access-grants"]["uwv-platform"]
+# (read by opa-policies-src/trino/trino-access-grants.rego).
+#
+# om-access-bridge owns key data.json and rewrites it on every change. This
+# manifest deliberately has no `data`, so applying it never wipes the grants.
+# Shape:
+#
+#   {"users":         {"<trino user>": ["data_product:<fqn>", "data_access:<catalog>.<schema>"]},
+#    "data_products": {"<fqn>": {"tables": ["<catalog>.<schema>.<table>", ...]}}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opa-access-grants
+  namespace: uwv-platform
+  labels:
+    opa.stackable.tech/bundle: "true"
