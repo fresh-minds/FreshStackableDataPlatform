@@ -1,237 +1,70 @@
-# Toegang aanvragen tot data — gebruikersgids
+# Requesting access to data
 
-Praktische gids voor het aanvragen van toegang tot een dataset op het UWV
-data-platform. Architectuur: zie [ADR-0008](adr/0008-self-service-data-access.md).
-Bridge-service: zie [platform/18-om-access-bridge/](../platform/18-om-access-bridge/README.md).
+How to get read access to a data product, how owners approve it, and what
+happens behind the scenes. Design: [ADR-0012](adr/0012-data-access-requests-on-openmetadata-2.md).
 
-> **De bridge wordt automatisch meegedeployd** als laatste stap van
-> `make deploy-platform` (zodra OpenMetadata het admin-JWT-secret heeft
-> gepubliceerd). Op een verse k3d/AKS-cluster verwacht je hem live te
-> zien als `kubectl -n uwv-platform get deploy om-access-bridge`.
-> Bij een hibernated SKE-cluster of als je `SKIP_OM_BRIDGE=1` hebt
-> gezet, draai 'm los met `make deploy-om-bridge` (zie
-> [scripts/deploy-platform.sh](../scripts/deploy-platform.sh)). Het
-> portal-formulier én de handmatige OM-flow gaan beide stuk zonder de
-> bridge — je submit zal 404/502 geven of je Task blijft hangen zonder
-> grant.
+## In 30 seconds
 
----
+1. In the portal, open the **Data access** tile (under *Catalog &
+   Governance*) or **+ New → Request access**. The page itself is
+   **https://platform.uwv-platform.local:8443/access-request-api/** (live:
+   `https://platform.eu-sovereigndataplatform.com/access-request-api/`).
+   You are signed in with your platform account.
+2. Pick a data product and click **Request access**. Give a purpose, a
+   justification (at least 10 characters) and how many days you need it
+   (default 90, at most 365).
+3. The product's owners get a task in OpenMetadata. When one of them approves
+   it, you can query the product's tables in Trino within a minute.
+4. Access ends by itself when the period is over, or earlier when an owner
+   revokes it. *My requests* on the same page shows where each request is.
 
-## TL;DR — 30 seconden (portal-flow)
+## For requesters
 
-1. Open Mijn werkplek → scroll naar **"Andere data nodig?"** → klik **"Vraag toegang aan"**.
-2. Vul het formulier in: dataset-FQN, gebruikersnaam, doelbinding, motivatie.
-3. Submit. De portal maakt namens jou een Task aan in OpenMetadata en stuurt 'm naar de owner.
-4. Bij approval krijg je automatisch de rol `data_access:<catalog>.<schema>` toegekend.
+- **What you get.** Read access (`SELECT`) to the Trino tables that are
+  assets of the data product, and you can list them (`SHOW TABLES`,
+  catalog browsers). If the owners add a table to the product later, you get
+  it too; a table they remove disappears from your access.
+- **Purpose limitation still applies.** Tables that carry a purpose
+  (`doelbinding` in dbt) still need that purpose in the session, as before.
+- **One open request per product.** OpenMetadata refuses a second active
+  request from you for the same product until the first is closed.
+- **"You have no OpenMetadata account yet."** Sign in to OpenMetadata once,
+  or wait for the nightly user sync, then submit again.
+- **Status values:** Open (waiting for an owner) → Approved → Granted
+  (access active) → Revoked / Expired. Rejected requests carry the owner's
+  comment.
 
-Direct: `https://platform.uwv-platform.local:8443/access-request`.
+## For owners (reviewers)
 
-> Liever handmatig in OpenMetadata? Dat kan ook — zie [§ Handmatige variant](#handmatige-variant-direct-in-openmetadata) onderaan.
+1. In OpenMetadata, open the data product and go to **Activity Feeds &
+   Tasks → Tasks**, or use your own task list. The task shows the requester,
+   access type, expiration date and justification.
+2. Click **Approve** (with an optional comment) or choose **Reject** from the
+   same menu (a comment is required).
+3. The access bridge does the rest within seconds and moves the task to
+   **Granted**. To end access early, open the task and choose **revoke**.
 
----
+You are an owner when you own the data product, or are a member of the team
+that owns it. Nobody can approve their own request. A product without owners
+is routed to the OpenMetadata admins.
 
-## Wat is "toegang aanvragen" hier?
+## Behind the scenes
 
-Het UWV-platform gebruikt **default-deny** met doelbinding (R-AVG-06). Jouw
-primaire rol (`data_steward`, `data_engineer`, …)
-bepaalt welke catalogs/schemas je *standaard* mag zien. Als je daarnaast
-toegang nodig hebt tot een andere zone — bv. `gold.verkoop` —
-loopt dat via deze flow:
-
-1. Jij maakt een Task op het asset in OpenMetadata.
-2. De Owner/Reviewer keurt de Task goed.
-3. De **om-access-bridge** vertaalt de approval naar een realm-role
-   `data_access:<catalog>.<schema>` in Keycloak.
-4. OPA-Rego herkent die rol als grant; Trino laat de query door zolang je
-   een doelbinding-purpose declareert die op de granted resource staat.
-
-De grant geldt op **schema-niveau** (catalog.schema), niet per tabel.
-
----
-
-## Portal-flow (aanbevolen)
-
-### 1. Open het access-request-formulier
-
-Via Mijn werkplek → sectie *"Andere data nodig?"* → knop **"Vraag
-toegang aan"**. Of direct: <https://platform.uwv-platform.local:8443/access-request>.
-
-### 2. Vul de velden in
-
-| Veld | Wat je invult |
+| Step | Where |
 |---|---|
-| **Welke dataset?** | OM-FQN — bv. `uwv-trino.gold.verkoop.mart_orders_daily`. Vind 'm via OpenMetadata → Explore → klik op het asset → kopieer de FQN onder de titel. |
-| **Wie ben je?** | Je Keycloak-gebruikersnaam (eerste deel van je e-mail, bv. `data.engineer`). |
-| **Voor welk doel?** | Kies een doelbinding (AVG art. 5 lid 1b). |
-| **Hoe lang?** | Optioneel — bv. "2 maanden, t/m 2026-08-01". |
-| **Motivatie** | Korte uitleg: project, waarom de bestaande aggregaten niet volstaan, etc. |
+| The page files a `DataAccessRequest` task as you | om-access-bridge → OpenMetadata (impersonation) |
+| The workflow assigns the owners and tracks the status | `DataAccessRequestTaskWorkflow` in OpenMetadata |
+| On approval the bridge grants Keycloak realm role `data_product:<product>` | Keycloak |
+| ... and publishes your grant | ConfigMap `opa-access-grants` |
+| OPA allows your Trino user on the product's tables | `trino-access-grants.rego` |
+| On expiry or revoke the role and the grant are removed | om-access-bridge |
 
-### 3. Verzend
+Technical details: [platform/18-om-access-bridge](../platform/18-om-access-bridge/README.md).
 
-De portal maakt namens jou een Task aan in OpenMetadata, met
-**`Request Access`** automatisch in de description en de owner van het
-asset als assignee. Je ziet meteen of het gelukt is + de Task-ID.
+## Known limits
 
-### 4. Wat ziet de Reviewer?
-
-De Owner/Reviewer:
-- Krijgt notificatie in OM (Activity Feed van het asset + **My Data**).
-- Klikt **Accept Suggestion** of **Resolve → Approved**.
-- Bij Reject: motivatie in een comment; geen grant.
-
-### 5. Bij approval — automatisch
-
-1. OM publiceert een `taskResolved`-event naar de [om-access-bridge](../platform/18-om-access-bridge/) (HMAC-signed).
-2. Bridge parsed het asset FQN → `<catalog>.<schema>` → ensures realm-role `data_access:<catalog>.<schema>` in Keycloak en kent 'm aan jou toe.
-3. Bij je volgende JWT-refresh (binnen 15 min) zit de nieuwe rol in je token.
-4. OPA-Rego accepteert de rol als grant; doelbinding moet kloppen met de purposes die op die resource staan (zie [data.json](../platform/10-opa/policies/data.json) → `resource_purposes`).
-
----
-
-## Voorbeelden
-
-### Voorbeeld 1 — Analist wil naar een gold-mart
-
-```
-Asset:      uwv-trino.gold.verkoop.mart_orders_daily
-Requester:  jan.jansen
-Purpose:    onderzoek
-Duration:   2 maanden, t/m 2026-08-01
-Motivation: Funnel-analyse — afsluitratio per kanaal. Alleen
-            aggregaten, geen individuele BSN's.
-```
-
-Grant na approval: realm-role `data_access:gold.verkoop`.
-
-> ⚠️ **Heads-up:** `mart_*` tabellen met lineage in OM raken op OM 1.12
-> momenteel de OpenSearch lineage-script bug — de approval-PUT geeft 500.
-> Zie de FAQ "Mijn aanvraag op een `mart_*` tabel faalt met 500" onderaan
-> voor de workaround (admin kent de role handmatig toe).
-
-### Voorbeeld 2 — Data-engineer wil bronze-data voor reconciliatie
-
-```
-Asset:      uwv-trino.bronze.verkoop.orders
-Requester:  data.engineer
-Purpose:    kwaliteitscontrole
-Duration:   2 weken
-Motivation: Bronze-reconciliatie — silver/gold-aggregaten checken
-            tegen bronze na een ETL-incident.
-```
-
-Grant: `data_access:bronze.verkoop`.
-
----
-
-## Handmatige variant (direct in OpenMetadata)
-
-Voor wie liever in OM blijft, of voor scriptbare scenario's: dezelfde
-flow handmatig.
-
-1. Open <https://openmetadata.uwv-platform.local:8443>.
-2. Sidebar links → **Explore** → filter Tables → zoek dataset.
-3. Op asset-pagina: tab **Activity Feed** → **+ Add Task** → **Request Description**.
-4. **Description (of message of taskName) bevat ergens `Request Access`** —
-   case-insensitive, hoeft niet aan het begin. Anders triggert de bridge
-   niet (zie `_parse_grant` "convention guard").
-5. Assignee = de Owner / Reviewer rechts op de asset-pagina. Is dat een
-   team zonder users in OM? Set dan een persoon als secundaire owner;
-   de portal-flow expandeert dat automatisch, de handmatige niet.
-6. Submit. Verder loopt het identiek aan de portal-flow.
-
-> De portal-flow doet stap 3–5 voor je en voorkomt dat je de
-> "Request Access"-string vergeet (anders blijft de Task hangen).
-
----
-
-## Veelgestelde vragen
-
-**Hoe lang duurt het voor de grant actief is?**
-Zodra de Task is gesloten met Approved: binnen seconden in Keycloak,
-binnen één JWT-refresh in Trino (≤ 15 min, of forceer met logout-login).
-
-**Kan ik mijn grants zien?**
-Ja — in OpenMetadata onder je profiel zie je je rollen (via SSO). Of in
-Keycloak: open `/realms/uwv/account/` en bekijk de "Roles" sectie.
-
-**Hoe trek ik een grant in?**
-Vraag een platform-admin om de `data_access:<...>`-rol uit Keycloak te
-verwijderen. Een automatische intrekkings-flow (TTL op grant) staat als
-follow-up in [docs/improvements.md](improvements.md).
-
-**Wat als de Owner/Reviewer niet reageert?**
-Default-SLA: 5 werkdagen. Daarna mag je platform-admin escaleren. (Een
-SLA-DAG op open Tasks is een open issue.)
-
-**Aan wie wordt mijn Task toegewezen als de owner een team is?**
-Veel datasets hebben een **team/group als owner** (bv. `divisie_klantcontact`)
-in plaats van een persoon. De portal-flow expandeert team-owners
-automatisch naar hun users. Als de owner-team géén users heeft
-gekoppeld in OM, valt de bridge terug op `data.steward` zodat de Task
-niet ongeassigned blijft hangen. Wil je dat van een specifiek persoon
-afhangen? Zet die persoon expliciet als owner op het asset in
-OpenMetadata.
-
-**Mijn aanvraag op een `mart_*` tabel faalt met "500 server
-error" tijdens approval — wat is dat?**
-Bekend probleem in OM 1.12 op assets **met lineage of data-products**:
-de `PUT /api/v1/feed/tasks/{id}/resolve` API gooit een
-`script_exception` op de OpenSearch lineage-index, en de Task wordt niet
-afgesloten → geen webhook → geen grant. Tijdelijke workaround tot OM-fix:
-laat de platform-admin het Keycloak realm-role
-`data_access:<catalog>.<schema>` met de hand toekennen. Tracking:
-[OS lineage script bug — onderzoekstaak (open)](improvements.md).
-Niet-lineage assets (bv. staging-tabellen in `bronze`/`silver`) werken
-zonder probleem.
-
-**De bridge zegt 400 op mijn Task — wat ging er fout?**
-Vier veelvoorkomende oorzaken:
-
-| Status / log-bericht | Wat te doen |
-|---|---|
-| `Task is niet als access-request gemarkeerd` | Voeg `Request Access` toe aan de description en re-submit. |
-| `Asset FQN ... niet bruikbaar` | Asset is geen Trino-table. Alleen `trino.<catalog>.<schema>.<table>` of de OM entity-ref `<#E::table::...>` wordt herkend; voor andere asset-types (Topics, Dashboards) is dit pad nog niet ondersteund. |
-| `Task niet approved/closed` | Reviewer heeft de Task gesloten met **Reject** (eventType `taskClosed`) i.p.v. **Accept Suggestion** (eventType `taskResolved`). Maak een nieuwe Task. |
-| `HMAC-signature klopt niet` | Bridge-secret in `om-access-bridge-secret` matcht niet met OM's stored secret. Run `make deploy-om-bridge` om beide opnieuw te bootstrappen. |
-
----
-
-## Voor reviewers — wat doe ik?
-
-Als Owner/Reviewer van een dataset:
-
-1. Je krijgt notificatie in OM bij een nieuwe access-request Task.
-2. Bekijk de description: wie vraagt, waarvoor, hoe lang.
-3. Check of de aanvrager de purpose mag declareren (zie
-   [trino-doelbinding.rego](../opa-policies-src/trino/trino-doelbinding.rego))
-   — als de aanvrager's primaire rol de purpose niet kent, helpt de grant
-   niet en moet je afwijzen of escaleren.
-4. Klik **Accept Suggestion** (≡ `PUT /tasks/{id}/resolve` → fires
-   `taskResolved` → bridge kent de role toe).
-5. Vermeld in een comment de geldigheidsduur (audit-trail).
-
-**Voor afwijzing:** gebruik **Close** (een andere knop / actie, niet
-"Resolve") en zet een motivatie in een comment. Onder de motorkap is
-dat `PUT /tasks/{id}/close` → fires `taskClosed`. De bridge negeert
-`taskClosed`-events expliciet, dus er volgt géén grant — perfect voor
-audit-trail "aanvraag afgewezen". Vermijd "Resolve" voor een rejection,
-want dat zou de role wél toekennen.
-
----
-
-## Voor ontwikkelaars — pad voor uitbreiding
-
-- **Native access-request-task-type benutten**: OM draait inmiddels op
-  **1.12.8** (zie [platform/13-openmetadata-config/](../platform/13-openmetadata-config/)).
-  Het 1.6+ gat dat in ADR-0008 als "out of scope" stond is dus open — te
-  onderzoeken of OM 1.12 een native task-type/API biedt dat de bridge
-  kan consumeren in plaats van de string-match op `Request Access` in
-  de description. Tot dat onderzoek af is, blijft de huidige convention
-  guard leidend.
-- **Portal-formulier** dat de Task automatisch aanmaakt (optie B uit
-  ADR-0008 follow-up): heeft een ADR-0009 nodig.
-- **TTL op grants**: dagelijkse CronJob die `data_access:*` rollen ouder
-  dan X weken intrekt. Mooie eerste-uitbreiding.
-- **Inzage/wisrecht (R-AVG-10)**: dit is een **andere** flow — gebruiker
-  vraagt inzage in eigen data, niet toegang tot een dataset. Zie
-  `gdpr_request`-DAG in [docs/improvements.md](improvements.md).
+- Trino has no authentication yet: OPA trusts the user name the client
+  sends. Grants are therefore enforced for tools that pass your real user
+  (Superset, JupyterHub), not against a client that claims another name.
+- OpenMetadata's own "Request access" button exists only in the commercial
+  edition (Collate); in this platform you request through the page above.

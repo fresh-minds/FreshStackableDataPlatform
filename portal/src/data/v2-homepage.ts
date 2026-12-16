@@ -20,7 +20,8 @@ export type ServiceSlug =
   | 'airflow' | 'dbt' | 'grafana' | 'hive' | 'jupyter' | 'kafka'
   | 'keycloak' | 'minio' | 'nao' | 'nifi'
   | 'opa' | 'openmetadata' | 'opensearch' | 'prometheus'
-  | 'spark' | 'superset' | 'trino';
+  | 'spark' | 'superset' | 'trino'
+  | 'access-request';
 
 export interface ExploreItem {
   type: ItemType;
@@ -67,6 +68,7 @@ export const EXPLORE: ExploreCategory[] = [
     sub:   'Discover, lineage, policies',
     items: [
       { type: 'table', service: 'openmetadata', title: 'OpenMetadata', subtitle: 'Catalog + lineage', href: '/embed/openmetadata/' },
+      { type: 'table', service: 'access-request', title: 'Data access', subtitle: 'Request access to a data product', href: '/access-request/' },
       { type: 'table', service: 'minio',        title: 'MinIO',        subtitle: 'Object storage',    href: '/embed/minio/' },
       { type: 'table', service: 'hive',         title: 'Hive',         subtitle: 'Metastore',         href: '/embed/hive/' },
       { type: 'query', service: 'opa',          title: 'OPA',          subtitle: 'Policy engine',     href: '/embed/opa/' },
