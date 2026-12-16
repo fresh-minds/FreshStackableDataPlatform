@@ -61,7 +61,6 @@ const SECTION_BY_ID: Record<string,
   prometheus:   'observability',
   opensearch:   'observability',
   // Dashboarding (BI / consumption-laag)
-  powerbi:      'dashboarding',
   superset:     'dashboarding',
   // AI (coding-agents + watcher-runtime + analytics-agent)
   multica:      'ai',
@@ -77,7 +76,6 @@ const activeSection = SECTION_BY_ID[component.id] ?? 'workspace';
 function trackTypeFor(id: string): string {
   switch (id) {
     case 'superset':
-    case 'powerbi':
     case 'grafana':       return 'dashboard';
     case 'openmetadata':
     case 'hive':

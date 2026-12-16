@@ -13,7 +13,7 @@ labs:
     hint: "Batch- en dbt-runs"
     href: "/go/airflow/"
   - title: "Open de repo in vscode.dev"
-    hint: "Bekijk de structuur van platform/, dbt/, spark-jobs/, nifi-flows/"
+    hint: "Bekijk de structuur van platform/, dbt/, nifi-flows/"
     href: "/dbt-docs/"
     vscodePath: "README.md"
   - title: "Open de architectuur-doc in vscode.dev"
@@ -94,12 +94,10 @@ Alles wat je in deze keten doet is versie-beheerd in deze repo.
 |---|---|
 | `platform/` | Stackable CRD's per service, in deploy-volgorde |
 | `nifi-flows/templates/` | NiFi-flow-templates per bron |
-| `spark-jobs/` | PySpark streaming en batch jobs + helpers |
-| `dbt/models/` | staging/intermediate/marts per UC |
-| `data-generation/` | Synthetische data-generators |
+| `dbt/models/` | staging/intermediate/marts per use-case |
 | `opa-policies-src/` | Rego + role-mappings.json |
 | `tests/smoke/` | Smoke-tests die je in CI én lokaal draait |
-| `Makefile` | `make cluster`, `make bootstrap`, `make seed`, `make test` |
+| `Makefile` | `make cluster`, `make bootstrap`, `make test` |
 
 ## JIT-toegang tot bronze
 

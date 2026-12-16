@@ -24,14 +24,6 @@ const destDir = resolve(__dirname, '..', 'src', 'content', 'handleidingen');
 // Mapping role-id → docs/handleidingen/-basename. Houd in sync met
 // portal/src/data/roles.ts (handleidingPath).
 const MAP = {
-  wia_beoordelaar:          '01-wia-beoordelaar.md',
-  ww_handhaver:             '02-ww-handhaver.md',
-  wajong_arbeidsdeskundige: '03-wajong-arbeidsdeskundige.md',
-  crm_medewerker:           '04-crm-medewerker.md',
-  fez_analist:              '05-fez-analist.md',
-  smz_planner:              '06-smz-planner.md',
-  proactief_dienstverlener: '07-proactief-dienstverlener.md',
-  researcher:               '08-researcher.md',
   data_steward:             '09-data-steward.md',
   data_engineer:            '10-data-engineer.md',
   platform_admin:           '11-platform-admin.md',

@@ -14,7 +14,6 @@ export type ComponentId =
   | 'opa'
   | 'airflow'
   | 'superset'
-  | 'powerbi'
   | 'openmetadata'
   | 'dbt-docs'
   | 'jupyter'
@@ -192,10 +191,8 @@ export const components: PlatformComponent[] = [
     short: 'Streaming + batch jobs die Delta-tabellen op MinIO schrijven.',
     purpose: 'Zware data-bewerkingen — opschonen, joinen, aggregeren — in stream of batch.',
     icon: '/icons/brand/spark.svg',
-    // Wijst naar de live driver-UI van de `streaming-bronze` SparkApplication
-    // (via een eigen Service+Ingress, zie platform/08-spark/ingress.yaml).
-    // Op de Executors-tab vind je stderr/stdout per pod = "spark cluster logs".
-    // 503 als de driver niet draait.
+    // Wijst naar de SparkHistoryServer (zie platform/08-spark/ingress.yaml):
+    // alle voltooide en actieve SparkApplication-runs.
     url: 'https://spark.uwv-platform.local:8443',
     embed: { mode: 'subdomain' },
     prometheusJob: 'spark',
@@ -217,13 +214,6 @@ export const components: PlatformComponent[] = [
     embed: { mode: 'subdomain' },
     prometheusJob: 'trino',
     rolesUsing: [
-      'wia_beoordelaar',
-      'ww_handhaver',
-      'wajong_arbeidsdeskundige',
-      'fez_analist',
-      'smz_planner',
-      'proactief_dienstverlener',
-      'researcher',
       'data_steward',
       'data_engineer',
       'platform_admin',
@@ -259,14 +249,6 @@ export const components: PlatformComponent[] = [
     embed: { mode: 'subdomain' },
     prometheusJob: 'superset',
     rolesUsing: [
-      'wia_beoordelaar',
-      'ww_handhaver',
-      'wajong_arbeidsdeskundige',
-      'crm_medewerker',
-      'fez_analist',
-      'smz_planner',
-      'proactief_dienstverlener',
-      'researcher',
       'data_steward',
       'platform_admin',
     ],
@@ -286,13 +268,6 @@ export const components: PlatformComponent[] = [
     embed: { mode: 'subdomain' },
     prometheusJob: 'openmetadata',
     rolesUsing: [
-      'wia_beoordelaar',
-      'ww_handhaver',
-      'wajong_arbeidsdeskundige',
-      'crm_medewerker',
-      'fez_analist',
-      'smz_planner',
-      'researcher',
       'data_steward',
       'data_engineer',
       'platform_admin',
@@ -329,11 +304,8 @@ export const components: PlatformComponent[] = [
     // die door zolang de Upgrade-header niet wordt geblokkeerd.
     embed: { mode: 'subpath', path: '/jupyter' },
     rolesUsing: [
-      'researcher',
       'data_engineer',
       'data_steward',
-      'wajong_arbeidsdeskundige',
-      'fez_analist',
       'platform_admin',
     ],
   },
@@ -420,45 +392,6 @@ export const components: PlatformComponent[] = [
     embed: { mode: 'subdomain' },
     prometheusJob: 'multica-backend',
     rolesUsing: ['platform_admin', 'data_engineer'],
-  },
-  {
-    id: 'powerbi',
-    name: 'Power BI',
-    layer: 'bi',
-    stage: 'consumption',
-    // Microsoft Power BI / Fabric als dashboarding-laag. Eindgebruikers
-    // loggen in met hun eigen Azure-tenant (Entra ID SSO) op
-    // app.fabric.microsoft.com — geen aparte account in dit cluster.
-    //
-    // Iframe-embedding: Microsoft stuurt voor app.fabric.microsoft.com een
-    // restrictieve `Content-Security-Policy: frame-ancestors`-header, dus
-    // de iframe wordt geblokt. EmbedLayout heeft een 8s-timeout die
-    // automatisch de "Open in nieuw tabblad"-fallback toont — de gebruiker
-    // landt dan direct op de Fabric-portal met SSO via z'n eigen tenant.
-    //
-    // Voor een echt-ingesloten ervaring (Power BI Embedded SDK +
-    // App-Owns-Data + GenerateToken-backend) zie
-    // FreshLakehouse/docs/research/powerbi-as-bi-and-self-service-layer.md
-    // (Fase 4). Tot dat geïmplementeerd is, blijft 'subdomain' + fallback
-    // de pragmatische default — sluit aan op bestaande embed-patronen.
-    short: 'Dashboards en self-service exploration via Microsoft Fabric / Power BI (eigen Azure-tenant SSO).',
-    purpose: 'Curated dashboards bovenop het lakehouse + composite-model self-service voor analisten met DAX/Excel-skills.',
-    icon: '/icons/brand/powerbi.svg',
-    url: 'https://app.fabric.microsoft.com',
-    embed: { mode: 'subdomain', iframeBase: 'https://app.fabric.microsoft.com' },
-    rolesUsing: [
-      'wia_beoordelaar',
-      'ww_handhaver',
-      'wajong_arbeidsdeskundige',
-      'crm_medewerker',
-      'fez_analist',
-      'smz_planner',
-      'proactief_dienstverlener',
-      'researcher',
-      'data_analyst',
-      'data_steward',
-      'platform_admin',
-    ],
   },
   {
     id: 'nanitics',

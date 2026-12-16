@@ -19,7 +19,7 @@ export type ItemType =
 export type ServiceSlug =
   | 'airflow' | 'dbt' | 'grafana' | 'hive' | 'jupyter' | 'kafka'
   | 'keycloak' | 'minio' | 'multica' | 'nanitics' | 'nao' | 'nifi'
-  | 'opa' | 'openmetadata' | 'opensearch' | 'powerbi' | 'prometheus'
+  | 'opa' | 'openmetadata' | 'opensearch' | 'prometheus'
   | 'spark' | 'superset' | 'trino';
 
 export interface ExploreItem {
@@ -58,7 +58,6 @@ export const EXPLORE: ExploreCategory[] = [
     sub:   'Dashboards, queries, notebooks',
     items: [
       { type: 'dashboard', service: 'superset', title: 'Superset', subtitle: 'Dashboards + SQLLab',          href: '/embed/superset/' },
-      { type: 'dashboard', service: 'powerbi',  title: 'Power BI', subtitle: 'Fabric SDK-embed (Entra SSO)', href: '/embed/powerbi/' },
       { type: 'notebook',  service: 'jupyter',  title: 'Jupyter',  subtitle: 'Notebooks (Trino+Delta)',      href: '/embed/jupyter/' },
       { type: 'pipeline',  service: 'dbt',      title: 'dbt-docs', subtitle: 'Lineage + tests',              href: '/embed/dbt-docs/' },
     ],

@@ -13,12 +13,12 @@ import Eyebrow from '../components/primitives/Eyebrow.astro';
 // Bekende doelbindingen — moet sporen met de purposes in
 // resource_purposes (opa-policies-src/data/uwv_role_mappings.json).
 const purposes = [
-  { id: 'klantcontact',        label: 'Klantcontact (UC-05)' },
-  { id: 'behandeling',         label: 'Behandeling van aanvraag (UC-04, UC-07)' },
+  { id: 'klantcontact',        label: 'Klantcontact' },
+  { id: 'behandeling',         label: 'Behandeling van aanvraag' },
   { id: 'kwaliteitscontrole',  label: 'Kwaliteitscontrole / reconciliatie (FEZ)' },
-  { id: 'handhaving',          label: 'Handhaving (UC-06)' },
-  { id: 'planning',            label: 'Capaciteitsplanning (UC-08)' },
-  { id: 'onderzoek',           label: 'Onderzoek (UC-09, sandbox-zone)' },
+  { id: 'handhaving',          label: 'Handhaving' },
+  { id: 'planning',            label: 'Capaciteitsplanning' },
+  { id: 'onderzoek',           label: 'Onderzoek (sandbox-zone)' },
   { id: 'pipeline-development', label: 'Pipeline-development (data engineer, JIT)' },
 ];
 
@@ -26,11 +26,7 @@ const purposes = [
 // gebeurt server-side in de bridge (GET /api/v1/tables/name/<fqn>).
 // OM registreert de Trino-service als 'uwv-trino' — dat is de eerste
 // FQN-segment.
-const sampleAssets = [
-  'uwv-trino.gold.uc11_klantreis.mart_uc11_klantreis_events',
-  'uwv-trino.gold.uwv.polisadm_ikv',
-  'uwv-trino.bronze.uwv.crm_contact',
-];
+const sampleAssets: string[] = [];
 ---
 <ShellLayout title="Toegang aanvragen" activeSection="workspace">
   <section class="ar-hero">
@@ -63,7 +59,7 @@ const sampleAssets = [
           name="asset_fqn"
           type="text"
           required
-          placeholder="uwv-trino.gold.uc11_klantreis.mart_uc11_klantreis_events"
+          placeholder="uwv-trino.gold.<schema>.<table>"
           list="ar-asset-suggestions"
         />
         <datalist id="ar-asset-suggestions">
@@ -82,7 +78,7 @@ const sampleAssets = [
           name="requester"
           type="text"
           required
-          placeholder="bv. wia.beoordelaar"
+          placeholder="bv. data.engineer"
         />
         <small class="ar-hint">
           Je Keycloak-gebruikersnaam (eerste deel van je e-mail). In productie

@@ -31,7 +31,7 @@ type CmdkType =
 type ServiceSlug =
   | 'airflow' | 'dbt' | 'grafana' | 'hive' | 'jupyter' | 'kafka'
   | 'keycloak' | 'minio' | 'multica' | 'nao' | 'nifi' | 'opa' | 'openmetadata'
-  | 'opensearch' | 'powerbi' | 'prometheus' | 'spark' | 'superset' | 'trino';
+  | 'opensearch' | 'prometheus' | 'spark' | 'superset' | 'trino';
 
 interface CmdkItem {
   type: CmdkType;
