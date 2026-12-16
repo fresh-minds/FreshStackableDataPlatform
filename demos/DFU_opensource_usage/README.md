@@ -42,10 +42,10 @@ and the shift towards TypeScript, Python and Rust.
 
 ## OpenMetadata: how it's wired
 
-The last DAG task (`jobs/om_ingest.py`, image `openmetadata/ingestion:1.12.8`) runs these steps:
+The last DAG task (`jobs/om_ingest.py`, image `openmetadata/ingestion:2.1.2`) runs these steps:
 
-1. **Bootstrap**: team `dfu_team`, domain `DFU`, data product `dfu_opensource_usage`, glossary
-   `OpenSourceEurope` with 10 terms.
+1. **Bootstrap**: team `dfu_team` (members from `DFU_TEAM_MEMBERS`, default `data.steward`), domain
+   `DFU`, data product `dfu_opensource_usage`, glossary `OpenSourceEurope` with 10 terms.
 2. **Connectors**, each scoped to DFU:
    * Trino: the three DFU schemas.
    * MinIO: `odap-raw`, using a manifest that defines one partitioned CSV container per dataset.
@@ -59,6 +59,12 @@ The last DAG task (`jobs/om_ingest.py`, image `openmetadata/ingestion:1.12.8`) r
    This step also adds the 6 gold marts, the dashboard and the pipeline to the data product, using
    the bulk-assets API.
 5. **Profiler** on the DFU tables.
+
+**Access requests:** anyone can request read access to the data product at
+https://platform.odap.local:8443/access-request-api/. The members of `dfu_team` approve it in
+OpenMetadata (data product → *Activity Feeds & Tasks* → *Tasks*), and om-access-bridge then grants
+Trino access to the 6 gold marts until the requested end date (ODAP ADR-0011). The team needs at
+least one member who is not the requester: nobody can approve their own request.
 
 **Governance as code:** the dbt project declares owner, domain, tier and tags in `meta.openmetadata`,
 in `dbt_project.yml` and the source YAML. Columns carry glossary terms

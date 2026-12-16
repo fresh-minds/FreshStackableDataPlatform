@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """DFU_opensource_usage → OpenMetadata: catalog, lineage, data quality and governance.
 
-Runs in openmetadata/ingestion:1.12.8 as Airflow task `openmetadata_catalog`, the
+Runs in openmetadata/ingestion:2.1.2 as Airflow task `openmetadata_catalog`, the
 last step of the DAG. Idempotent, and scoped to DFU: filters select only DFU
 assets, and every markDeleted* flag that could touch other assets of the shared
 services is off.
@@ -45,6 +45,9 @@ OM_UI = os.environ.get("OM_UI", "https://openmetadata.odap.local:8443").rstrip("
 TOKEN = os.environ["OM_JWT_TOKEN"]
 S3_ENDPOINT = os.environ.get("S3_ENDPOINT", "https://minio.odap-platform.svc.cluster.local:9000")
 S3_REGION = os.environ.get("S3_REGION", "eu-nl-1")
+# OpenMetadata >= 2.1 only accepts real AWS region names in S3 connections.
+# MinIO has no region configured, so it accepts any region in a signature.
+OM_S3_REGION = os.environ.get("OM_S3_REGION", "us-east-1")
 S3_ACCESS_KEY = os.environ["S3_ACCESS_KEY"]
 S3_SECRET_KEY = os.environ["S3_SECRET_KEY"]
 WORKDIR = "/tmp/dfu-om"
@@ -56,6 +59,9 @@ DBT_BUCKET, DBT_PREFIX = "odap-meta", "dbt-docs/dfu_opensource_usage/"  # dbt ar
 RAW_PREFIX = "dfu_opensource_usage/github_innovation_graph"
 PIPELINE_FQN = "airflow.DFU_opensource_usage"
 TEAM, DOMAIN, DATA_PRODUCT, GLOSSARY = "dfu_team", "DFU", "dfu_opensource_usage", "OpenSourceEurope"
+# Members of the owning team. They review Data Access Requests on the data
+# product (om-access-bridge); a requester can never approve their own request.
+TEAM_MEMBERS = [u.strip() for u in os.environ.get("DFU_TEAM_MEMBERS", "data.steward").split(",") if u.strip()]
 PUBLIC = ["Confidentiality.Public", "PII.None"]
 
 # Connections: identical to the platform's governance_om_ingest workflows, so these
@@ -148,8 +154,14 @@ def ref(entity: dict, kind: str) -> dict:
 # ---------------------------------------------------------------------------
 def bootstrap() -> None:
     org = by_name("teams", "Organization")
+    members = []
+    for name in TEAM_MEMBERS:
+        try:
+            members.append(by_name("users", name)["id"])
+        except Exception as exc:  # a member who never signed in to OpenMetadata
+            log(f"  ! team member {name} not found in OpenMetadata: {str(exc)[:120]}")
     team = api("PUT", "teams", {
-        "name": TEAM, "displayName": "DFU team", "teamType": "Group", "parents": [org["id"]],
+        "name": TEAM, "displayName": "DFU team", "teamType": "Group", "parents": [org["id"]], "users": members,
         "description": "Owns the DFU_opensource_usage demo: the rise of open source in Europe."})
     REFS["team"] = ref(team, "team")
     domain = api("PUT", "domains", {
@@ -271,7 +283,7 @@ def ingest() -> None:
         "type": "s3", "serviceName": "minio",
         "serviceConnection": {"config": {"type": "S3", "awsConfig": {
             "awsAccessKeyId": S3_ACCESS_KEY, "awsSecretAccessKey": S3_SECRET_KEY,
-            "awsRegion": S3_REGION, "endPointURL": S3_ENDPOINT}}},
+            "awsRegion": OM_S3_REGION, "endPointURL": S3_ENDPOINT}}},
         "sourceConfig": {"config": {
             "type": "StorageMetadata", "containerFilterPattern": {"includes": [f"^{RAW_BUCKET}$"]},
             "storageMetadataConfigSource": {"manifestFilePath": storage_manifest()},
@@ -295,7 +307,7 @@ def ingest() -> None:
             "dbtConfigSource": {
                 "dbtConfigType": "s3",
                 "dbtSecurityConfig": {"awsAccessKeyId": S3_ACCESS_KEY, "awsSecretAccessKey": S3_SECRET_KEY,
-                                      "awsRegion": S3_REGION, "endPointURL": S3_ENDPOINT},
+                                      "awsRegion": OM_S3_REGION, "endPointURL": S3_ENDPOINT},
                 "dbtPrefixConfig": {"dbtBucketName": DBT_BUCKET, "dbtObjectPrefix": DBT_PREFIX}},
             "dbtUpdateDescriptions": True, "dbtUpdateOwners": True, "includeTags": True,
             "dbtClassificationName": "dbtTags"}}}))
@@ -323,7 +335,8 @@ def profile() -> None:
         "sourceConfig": {"config": {
             "type": "Profiler", "useFqnForFiltering": True,
             "databaseFilterPattern": DFU_DATABASES, "schemaFilterPattern": DFU_SCHEMAS,
-            "profileSample": 100, "computeMetrics": True, "includeViews": False,
+            # OM 2.1: profileSample/computeMetrics were replaced; no sample config = whole table.
+            "computeTableMetrics": True, "computeColumnMetrics": True, "includeViews": False,
             "threadCount": 4, "timeoutSeconds": 900}}},
         processor={"type": "orm-profiler", "config": {}}), command="profile", required=False)
 

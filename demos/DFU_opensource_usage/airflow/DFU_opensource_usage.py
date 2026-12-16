@@ -33,7 +33,7 @@ except ImportError:  # pragma: no cover — Airflow 2 fallback
 NAMESPACE = "odap-platform"
 PY_IMAGE = "python:3.11-slim"
 DBT_IMAGE = "odap/dbt-trino:1.9.0"
-OM_IMAGE = "openmetadata/ingestion:1.12.8"  # same image as the platform's governance_om_ingest
+OM_IMAGE = "openmetadata/ingestion:2.1.2"  # must match the OpenMetadata server version
 TRINO_HOST = "trino-coordinator.odap-platform.svc.cluster.local"
 S3_ENDPOINT = "https://minio.odap-platform.svc.cluster.local:9000"
 CA = "/etc/platform-ca/ca.crt"
