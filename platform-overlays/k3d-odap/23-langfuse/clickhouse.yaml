@@ -1,3 +1,30 @@
+# ClickHouse keeps its own diagnostic logs (system.*_log) forever by
+# default. On 2026-12-16 they held 38 GiB (trace_log alone ~2 billion
+# profiler samples) next to 580 KiB of Langfuse data, and their merges
+# took ~1.5 CPU cores around the clock. Langfuse needs none of them.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: langfuse-clickhouse-config
+  namespace: odap-platform
+data:
+  odap-system-logs.xml: |
+    <clickhouse>
+      <trace_log remove="1"/>
+      <text_log remove="1"/>
+      <metric_log remove="1"/>
+      <asynchronous_metric_log remove="1"/>
+      <part_log remove="1"/>
+      <processors_profile_log remove="1"/>
+      <opentelemetry_span_log remove="1"/>
+      <query_log>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+      </query_log>
+      <error_log>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+      </error_log>
+    </clickhouse>
+---
 apiVersion: v1
 kind: Service
 metadata:
@@ -70,6 +97,14 @@ spec:
           volumeMounts:
             - name: chdata
               mountPath: /var/lib/clickhouse
+            - name: config
+              mountPath: /etc/clickhouse-server/config.d/odap-system-logs.xml
+              subPath: odap-system-logs.xml
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: langfuse-clickhouse-config
   volumeClaimTemplates:
     - metadata:
         name: chdata
