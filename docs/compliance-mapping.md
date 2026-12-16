@@ -17,15 +17,15 @@ het bestand of de setting".
 
 | R-* | Korte titel | Geleverd in | Evidence (path / setting) |
 |---|---|---|---|
-| R-NORA-01 | Eenmalig vastleggen, meervoudig gebruiken | 8 | OM-services voor Trino + dbt + Superset + Airflow + Kafka in [`platform/13-openmetadata-config/services/`](../platform/13-openmetadata-config/services/); polisadm = single source of truth (UC-07) |
-| R-NORA-02 | Open API's met versionering | 6, 10 | Trino REST API (Trino spec); OpenAPI spec voor toekomstige UC-10-gateway: zie [`docs/use-cases/uc10-gegevensdiensten.md`](use-cases/uc10-gegevensdiensten.md) (out-of-fase-10) |
+| R-NORA-01 | Eenmalig vastleggen, meervoudig gebruiken | 8 | OM-services voor Trino + dbt + Superset + Airflow + Kafka in [`platform/13-openmetadata-config/services/`](../platform/13-openmetadata-config/services/) |
+| R-NORA-02 | Open API's met versionering | 6, 10 | Trino REST API (Trino spec); OpenAPI spec voor een toekomstige gegevensdiensten-gateway (per use-case, out-of-fase-10) |
 | R-NORA-03 | Modulair en loosely coupled | 0, 1 | Stackable operators per component (12 SDP-CRDs); [ADR-0001](adr/0001-stackable-as-base.md) |
 | R-NORA-04 | Open standaarden (Iceberg/Delta, Parquet, OAuth2/OIDC) | 0, 1, 3 | [`platform-config.yaml::table_format`](../platform-config.yaml), [ADR-0002](adr/0002-iceberg-vs-delta.md), Keycloak OIDC, Apache Iceberg + Delta Lake spec |
 | R-NORA-05 | Vendor lock-in voorkomen | 0 | [ADR-0001](adr/0001-stackable-as-base.md), [ADR-0002](adr/0002-iceberg-vs-delta.md) (table-format-abstractie); alle componenten Apache 2.0 |
-| R-NORA-06 | FAIR via data catalog | 8 | OpenMetadata services (auto-discovery) + [glossary-cgm.yaml](../platform/13-openmetadata-config/glossary-cgm.yaml) (22 termen) |
+| R-NORA-06 | FAIR via data catalog | 8 | OpenMetadata services (auto-discovery) + glossary per domein (optioneel via de init-Job) |
 | R-NORA-07 | Transparant, proactief, herleidbaar | 8, 9 | OM lineage (Trino + dbt workflows); OPA decision-log naar OpenSearch via Vector |
-| R-NORA-08 | Federatieve identiteit | 1 | [Keycloak realm](../infrastructure/helm/keycloak/realm-uwv.json) met 11 rollen + 7 OIDC-clients; [`AuthenticationClass keycloak-uwv`](../platform/02-authentication/authenticationclass-keycloak.yaml); **Entra ID brokering** via [`identityProviders[entra]`](../infrastructure/helm/keycloak/realm-uwv.json) — gebruiker kiest "lokaal UWV-account" of "Microsoft Entra ID" op de loginpagina; zie [ADR-0011](adr/0011-entra-broker-via-keycloak.md) |
-| R-NORA-09 | Semantische interoperabiliteit | 8 | [OM glossary "CGM"](../platform/13-openmetadata-config/glossary-cgm.yaml) gekoppeld aan dbt-mart `meta.cgm_entiteiten` |
+| R-NORA-08 | Federatieve identiteit | 1 | [Keycloak realm](../infrastructure/helm/keycloak/realm-uwv.json) met 4 platformrollen + OIDC-clients; [`AuthenticationClass keycloak-uwv`](../platform/02-authentication/authenticationclass-keycloak.yaml); **Entra ID brokering** via [`identityProviders[entra]`](../infrastructure/helm/keycloak/realm-uwv.json) — gebruiker kiest "lokaal UWV-account" of "Microsoft Entra ID" op de loginpagina; zie [ADR-0011](adr/0011-entra-broker-via-keycloak.md) |
+| R-NORA-09 | Semantische interoperabiliteit | 8 | OM-glossary (per domein) gekoppeld aan dbt-mart `meta.cgm_entiteiten` |
 
 ## AVG — Privacy & gegevensbescherming
 
@@ -33,7 +33,7 @@ het bestand of de setting".
 |---|---|---|---|
 | R-AVG-01 | Rechtsgrond per verwerking (art. 6/9) | 5, 9 | dbt `meta.legal_basis`; OPA-policy `trino-doelbinding.rego` |
 | R-AVG-02 | Verwerkingsregister (art. 30) | 8, 10 | OM Custom Properties op data products; export naar CSV |
-| R-AVG-03 | DPIA voor hoog risico | 0, 5 | `docs/use-cases/uc02-wajong-ai.md` placeholder; UC-04, UC-09 |
+| R-AVG-03 | DPIA voor hoog risico | 0, 5 | DPIA per use-case-spec (use-case-specs zijn uit deze repo verwijderd) |
 | R-AVG-04 | Verwerkersovereenkomsten | n/a | Buiten platform-scope (organisatorisch) |
 | R-AVG-05 | Dataminimalisatie (selectie als config) | 5, 9 | dbt-models projecteren expliciet; OPA column masks via `opa-policies-src/trino/trino-column-masks.rego` |
 | R-AVG-06 | Doelbinding per dataset | 5, 8, 9 | dbt `meta.doelbinding`; OM tag `Doelbinding.*`; **`opa-policies-src/trino/trino-doelbinding.rego` + `data/uwv_role_mappings.json::resource_purposes`** (tests dekken DoD: data_steward zonder purpose op `gold.uc05_*` → deny) |
@@ -42,7 +42,7 @@ het bestand of de setting".
 | R-AVG-09 | Privacy by default (least privilege) | 9 | `opa-policies-src/trino/trino-base.rego::default allow := false` + role-list-restriction in `data/uwv_role_mappings.json` (alleen `wajong_arbeidsdeskundige` + `platform_admin` hebben `sensitive` catalog) |
 | R-AVG-10 | Inzage/rectificatie/verwijdering | 5, 6 | `gdpr_request` DAG; dbt-models met `bsn` als unique key |
 | R-AVG-11 | SAR over alle datalagen | 8 | OM lineage tabel-/kolom-niveau |
-| R-AVG-12 | Geautomatiseerde besluitvorming (art. 22) | 0, 5 | `docs/use-cases/uc02-*` mens-in-de-lus design; UC-03 |
+| R-AVG-12 | Geautomatiseerde besluitvorming (art. 22) | 0, 5 | Mens-in-de-lus design per use-case-spec |
 | R-AVG-13 | Doorgifte buiten EER | 0 | n.v.t. — alle storage in cluster, regio `eu-nl-1` (`platform-config.yaml`) |
 | R-AVG-14 | Datalocatie configureerbaar | 0 | `platform-config.yaml` `region`-tag |
 | R-AVG-15 | Datalek-detectie 72u | 1, 9, 10, 11 | [Vector](../infrastructure/helm/vector/values.yaml) audit-route → `uwv-logs-audit-*` (7-jaar [ILM](../platform/14-monitoring/opensearch-ilm-job.yaml)); [PrometheusRule alerts](../platform/14-monitoring/prometheusrule-uwv.yaml); meldplicht-procedure [runbook.md § 4](runbook.md#4-veelvoorkomende-incidenten) |
@@ -61,14 +61,14 @@ het bestand of de setting".
 | R-BIO-08 | Service-accounts via secrets manager | 1, 2 | [Stackable secret-operator](../infrastructure/stackablectl/release.yaml) + cert-manager + [`platform/01-secrets/secretclasses.yaml`](../platform/01-secrets/secretclasses.yaml). Productie: External Secrets Operator + Vault. |
 | R-BIO-09 | Encryption at rest + TLS 1.2+ | 1, 2 | [MinIO TLS-config](../infrastructure/helm/minio/values.yaml); cert-manager `uwv-platform-issuer` voor alle `*.uwv-platform.local`; Stackable internal-mTLS via `tls-internal` SecretClass |
 | R-BIO-10 | Sleutelbeheer (HSM/KMS, BYOK) | n/a | Buiten scope dev-cluster (productie: KMS) |
-| R-BIO-11 | Column-/row-level security + masking | 9 | `opa-policies-src/trino/trino-row-filters.rego` (regio-filter WIA, opt-out UC-04, sandbox-pseudo) + `trino-column-masks.rego` (BSN/IBAN/bankrekening/diagnose/geboortedatum per rol). Tests in `*_test.rego` (23/23 PASS). Smoke `tests/smoke/08-opa-decisions.sh`. |
+| R-BIO-11 | Column-/row-level security + masking | 9 | `opa-policies-src/trino/trino-row-filters.rego` (framework; standaard geen filters) + `trino-column-masks.rego` (BSN/IBAN/bankrekening/diagnose/geboortedatum per rol). Tests in `*_test.rego` (48/48 PASS). Smoke `tests/smoke/08-opa-decisions.sh`. |
 | R-BIO-12 | Verplichte dataclassificatie | 4, 8 | [`classifications-uwv.yaml`](../platform/13-openmetadata-config/classifications-uwv.yaml) (7 categorieën, ~50 tags); dbt-models hebben `meta.bio_classificatie` (publiek/intern/vertrouwelijk/geheim) |
 | R-BIO-13 | Netwerksegmentatie + zero-trust | 1, 2, 11 | Namespaces per zone + Pod-Security baseline + **[ResourceQuota + LimitRange](../platform/00-namespaces/resourcequota-limitrange.yaml)** per ns. NetworkPolicies: default-deny in cloud (aks/stackit), uit in k3d — zie [ADR-0009](adr/0009-networkpolicies-strategy.md). |
 | R-BIO-14 | Hardening + IaC + policy-as-code | 0, 1, 9 | Alle Stackable workloads via Helm/Kustomize; [OPA-bundle](../platform/10-opa/) voor data-laag policy-as-code |
 | R-BIO-15 | Vulnerability management | 10 | CI scan met Trivy ([`.github/workflows/security-scan.yml`](../.github/workflows/security-scan.yml)) |
 | R-BIO-16 | Endpoint protection | n/a | Buiten platform-scope |
 | R-BIO-17 | Secure SDLC (SAST/DAST/SCA) | 10 | GitHub Actions ([`.github/workflows/`](../.github/workflows/)): `ruff`, `opa test`, `dbt parse`, yamllint, Trivy |
-| R-BIO-18 | DTAP-scheiding + synthetische testdata | 0, 4 | [`data-generation/`](../data-generation/) — alleen 9-prefix test-BSN's, `meta.synthetic: true` op elk record. Aparte clusters per omgeving via Stackable-stack-files (TBD productie). |
+| R-BIO-18 | DTAP-scheiding + synthetische testdata | 0, 4 | Testdata per use-case — alleen 9-prefix test-BSN's, `meta.synthetic: true` op elk record. Aparte clusters per omgeving via Stackable-stack-files (TBD productie). |
 | R-BIO-19 | Change management + GitOps | 10 | GitHub Actions ([`.github/workflows/`](../.github/workflows/)); 11 ADRs in [`docs/adr/`](adr/); kustomize-driven deploys |
 | R-BIO-20 | Centrale logging onveranderbaar (≥6 mnd) | 1, 8, 11 | [Vector](../infrastructure/helm/vector/values.yaml) audit-route → `uwv-logs-audit-*` met **[ILM 7-jaar](../platform/14-monitoring/opensearch-ilm-job.yaml)**; OPA decision-logs via `decision_logs.console: true` configOverride |
 | R-BIO-21 | SIEM/SOC-integratie | n/a | OpenSearch index → externe SIEM-connector (out-of-cluster, productie) |
@@ -98,8 +98,8 @@ het bestand of de setting".
 | R-GOV-01 | Eigenaarschap per data product | 5, 8 | Elk dbt-model heeft `meta.eigenaar` (zie 16 schema.yml in [`dbt/models/`](../dbt/models/)); OM service-owner per ingestion-pipeline |
 | R-GOV-02 | Catalog incl. classificatie/lineage/SLA | 8 | OM service-configs in [`platform/13-openmetadata-config/services/`](../platform/13-openmetadata-config/services/) + 7 classifications + CGM-glossary |
 | R-GOV-03 | OpenLineage end-to-end | 8 | [`governance_om_ingest.py`](../platform/11-airflow/dags/governance_om_ingest.py) (lineage uit Trino query-history + dbt manifest); Superset + Airflow services in OM |
-| R-GOV-04 | Datakwaliteits-SLO's + tests | 5, 8 | dbt-tests in 16 schema.yml + 3 custom generic tests (`bsn_valid`, `iban_valid`, `lh_nummer_valid`) + 2 singular tests; OM Profiler op silver-schemas; [UC-07 dagrapport](../dbt/models/marts/uc07_dq_polisadm/) |
-| R-GOV-05 | Master data management | 5 | [Mart UC-05 client_360](../dbt/models/marts/uc05_client_360/mart_uc05_client_360.sql) joint per BSN; CGM-seeds (uitkering_typen / wet_codes / regio_codes) |
+| R-GOV-04 | Datakwaliteits-SLO's + tests | 5, 8 | dbt-tests per use-case (schema.yml); OM Profiler op silver-schemas |
+| R-GOV-05 | Master data management | 5 | Per use-case (master-data marts + referentie-seeds) |
 | R-GOV-06 | Policy-as-code | 9 | OPA Rego bundle (5 policy-files + 4 test-files in `opa-policies-src/`); `make opa-test` (23/23 lokaal); `scripts/build-opa-bundle.sh` rendert ConfigMap; kustomize `configMapGenerator` met label `opa.stackable.tech/bundle: "true"` |
 | R-GOV-07 | Data contracts | 5 | dbt schema.yml + tests; expliciete `meta` |
 
@@ -107,18 +107,18 @@ het bestand of de setting".
 
 | R-* | Korte titel | Geleverd in | Evidence |
 |---|---|---|---|
-| R-FUN-01 | Batch + micro-batch + streaming ingestie | 4 | [Spark Structured Streaming](../platform/08-spark/apps/streaming_bronze.yaml.tmpl) leest JSONL uit `s3a://uwv-raw/` (micro-batch) + [`ingest_csv_batch.py`](../platform/11-airflow/dags/ingest_csv_batch.py) (batch). NiFi/Kafka als template ([`nifi-flows/templates/`](../nifi-flows/templates/)) — operators uit in deze release (zie [`release.yaml`](../infrastructure/stackablectl/release.yaml)) |
-| R-FUN-02 | Schema-validatie + quarantine | 4, 5 | dbt-tests in 16 schema.yml (actief); NiFi quarantine-flow als template ([`nifi-flows/templates/delta/README.md`](../nifi-flows/templates/delta/README.md)) |
+| R-FUN-01 | Batch + micro-batch + streaming ingestie | 4 | [`ingest_bronze_watch.py`](../platform/11-airflow/dags/ingest_bronze_watch.py) pakt bestanden op uit `s3a://uwv-raw/` (micro-batch) + [`ingest_csv_batch.py`](../platform/11-airflow/dags/ingest_csv_batch.py) (batch). NiFi/Kafka als template ([`nifi-flows/templates/`](../nifi-flows/templates/)) — operators uit in deze release (zie [`release.yaml`](../infrastructure/stackablectl/release.yaml)) |
+| R-FUN-02 | Schema-validatie + quarantine | 4, 5 | dbt-tests per use-case (schema.yml); NiFi quarantine-flow als template ([`nifi-flows/templates/delta/README.md`](../nifi-flows/templates/delta/README.md)) |
 | R-FUN-03 | PII-detectie at ingest | 4, 8 | NiFi UpdateAttribute (fase 5+) + OM Auto-Classification + [classifications-uwv.yaml::PII](../platform/13-openmetadata-config/classifications-uwv.yaml) (9 PII-tags) |
 | R-FUN-04 | Lakehouse-medallion + ACID | 3, 4 | Delta-tabellen op MinIO + 4 Trino-catalogs (bronze/silver/gold/sensitive) + Hive Metastore. [ADR-0006](adr/0006-delta-chosen-for-this-implementation.md). |
 | R-FUN-05 | Compute/storage gescheiden | 0 | Stackable Trino (compute) + MinIO (storage) onafhankelijk schaalbaar; [ADR-0001](adr/0001-stackable-as-base.md) |
 | R-FUN-06 | Time travel / versionering | 4, 6 | Delta `VERSION AS OF` + [`lakehouse_maintenance.py`](../platform/11-airflow/dags/lakehouse_maintenance.py) format-aware OPTIMIZE/VACUUM |
 | R-FUN-07 | Self-service BI met semantische laag | 5, 7 | Superset + dbt-marts (16 datasets in [`dbt/models/marts/`](../dbt/models/marts/)) — semantische laag via dbt schema.yml `meta` |
-| R-FUN-08 | MLOps (registry, feature store, monitoring) | 5 (placeholder) | [UC-02 spec](use-cases/uc02-wajong-ai.md) — placeholder; volledig MLOps in aparte repo |
-| R-FUN-09 | Verklaarbaarheid + bias-toetsing | 5 (placeholder) | [UC-02 spec](use-cases/uc02-wajong-ai.md) (model-card + IAMA + bias-toets verplicht); [UC-03 spec](use-cases/uc03-ww-risk.md) (`test_no_protected_attributes_uc03`) |
+| R-FUN-08 | MLOps (registry, feature store, monitoring) | 5 (placeholder) | Placeholder; volledig MLOps in aparte repo |
+| R-FUN-09 | Verklaarbaarheid + bias-toetsing | 5 (placeholder) | Per use-case: model-card + IAMA + bias-toets verplicht |
 | R-FUN-10 | AI Act-aansluiting | 8 | OM Classification [`AI.Risk-{Laag,Midden,Hoog,Verboden}`](../platform/13-openmetadata-config/classifications-uwv.yaml) + `AI.HumanInTheLoop` + `AI.Algoritmeregister-Geregistreerd` |
-| R-FUN-11 | API-management | 10 | [UC-10 spec](use-cases/uc10-gegevensdiensten.md); productie-gateway uitwerking in MyGegevensdiensten 2.0 (out-of-scope referentie) |
-| R-FUN-12 | Event-gedreven + schema registry + DLQ | 4, 11 | Kafka als template — operator uit in deze release (zie [`release.yaml`](../infrastructure/stackablectl/release.yaml)); de Delta-route leest JSONL direct uit `s3a://uwv-raw/` via Spark Structured Streaming. Topic-design (incl. `.dlq`-suffix per domein) in [`nifi-flows/templates/`](../nifi-flows/templates/) |
+| R-FUN-11 | API-management | 10 | Productie-gateway uitwerking in MyGegevensdiensten 2.0 (out-of-scope referentie) |
+| R-FUN-12 | Event-gedreven + schema registry + DLQ | 4, 11 | Kafka als template — operator uit in deze release (zie [`release.yaml`](../infrastructure/stackablectl/release.yaml)); de Delta-route leest bestanden direct uit `s3a://uwv-raw/` via Airflow-ingest-DAGs. Topic-design (incl. `.dlq`-suffix per domein) in [`nifi-flows/templates/`](../nifi-flows/templates/) |
 
 ## Niet-functioneel
 
@@ -130,7 +130,7 @@ het bestand of de setting".
 | R-NF-04 | FinOps | n/a | Out-of-scope (productie: cost-allocation per namespace + label `uwv.nl/cost-center`) |
 | R-NF-05 | Duurzaamheid | n/a | Out-of-scope referentie (productie: groene regio's + workload-scheduling) |
 | R-NF-06 | WCAG 2.2 AA | 7 | Superset 4.1+ heeft basis-WCAG (kleurschema, keyboard-nav). Eindgebruiker-UI via Werkmap (organisatorisch, out-of-scope referentie). |
-| R-NF-07 | Documentatie + ADRs + runbook | 0–10 | 11 ADRs in [`docs/adr/`](adr/); [runbook.md](runbook.md); READMEs per `platform/<onderdeel>/`; 12 use-case-specs in [`docs/use-cases/`](use-cases/) |
+| R-NF-07 | Documentatie + ADRs + runbook | 0–10 | 11 ADRs in [`docs/adr/`](adr/); [runbook.md](runbook.md); READMEs per `platform/<onderdeel>/` |
 
 ## Compliance / audit
 
@@ -139,5 +139,5 @@ het bestand of de setting".
 | R-COMP-01 | GRC-mapping actueel | 0–10 | Dit document — werkt-in-uitvoering, bijgewerkt per fase ([WORKLOG.md](../WORKLOG.md)) |
 | R-COMP-02 | Pentests / red-team | n/a | Organisatorisch (productie: ≥1×/jaar via externe partij) |
 | R-COMP-03 | Externe assurance (ISO/SOC2) | n/a | Organisatorisch — referentie levert technische bouwstenen |
-| R-COMP-04 | DPIA/ISMS/risico onderhoud | 0, 5 | DPIA-placeholders in [UC-02](use-cases/uc02-wajong-ai.md) + [UC-04](use-cases/uc04-proactieve-tw.md) + [UC-09](use-cases/uc09-reint-effect.md); dbt-models met `meta.dpia_required: true` |
+| R-COMP-04 | DPIA/ISMS/risico onderhoud | 0, 5 | DPIA per use-case-spec; dbt-models met `meta.dpia_required: true` |
 | R-COMP-05 | Toezichthouder-readiness | 10 | [`docs/runbook.md` § 10](runbook.md#10-compliance-evidence-verzamelen) — `make opa-test` + OM-classifications-export + dbt-test-resultaten als evidence-pakket |

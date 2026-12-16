@@ -32,7 +32,7 @@ met NORA, AVG, BIO/BIO2, NIS2 en de AI Act.
 
     ---
 
-    19 componenten over 9 lagen — van ingestie
+    18 componenten over 9 lagen — van ingestie
     tot consumptie, met identity, observability en governance als
     cross-cutting lanen.
 
@@ -42,21 +42,11 @@ met NORA, AVG, BIO/BIO2, NIS2 en de AI Act.
 
     ---
 
-    12 rollen met elk eigen handleiding: WIA-beoordelaar,
-    WW-handhaver, data-engineer, platform-admin, … Toegang en data-zichtbaarheid
+    3 rollen met elk eigen handleiding: data-steward,
+    data-engineer, platform-admin, … Toegang en data-zichtbaarheid
     komen uit OPA-policies en Keycloak-rollen.
 
     [:octicons-arrow-right-24: Bekijk rollen](rollen/index.md)
-
--   :material-target:{ .lg .middle } **Use cases**
-
-    ---
-
-    12 concrete business-flows — van WIA-funnel (UC-01) tot
-    FOCUS FinOps (UC-12) — met scope, CGM-entiteiten, doelbinding
-    en AI-Act-classificatie.
-
-    [:octicons-arrow-right-24: Bekijk use cases](use-cases/index.md)
 
 -   :material-clipboard-text:{ .lg .middle } **Beslissingen**
 
@@ -105,7 +95,6 @@ echo "127.0.0.1 keycloak.uwv-platform.local \
 make cluster        # k3d cluster create
 make bootstrap      # cert-manager, MinIO, Postgres, Keycloak, Stackable operators
 make deploy-platform # Trino, Spark, Airflow, Superset, OpenMetadata
-make seed           # synthetische data laden (10k cliënten)
 make test           # smoke tests
 ```
 

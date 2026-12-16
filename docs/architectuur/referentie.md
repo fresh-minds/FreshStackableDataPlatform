@@ -27,14 +27,14 @@ repo-root als ware ze A4-rapporten. Voor implementatie-details zie de
 
 Het platform is "klaar" wanneer:
 
-1. `make cluster && make bootstrap && make deploy-platform && make seed && make test`
+1. `make cluster && make bootstrap && make deploy-platform && make test`
    slaagt op een schoon k3d-cluster.
 2. Superset toont dashboard "WIA Funnel" met 7 dagen synthetische data voor
    rol `data_steward`.
 3. OpenMetadata toont end-to-end lineage van synthetische bron → dbt-model →
    Superset chart.
 4. OPA weigert query op `client_360.bsn` voor rol zonder doel "uitkering";
-   maskeert BSN voor `crm_medewerker`.
+   maskeert BSN voor rollen zonder `can_see_pii`.
 5. dbt-test `bsn_valid` faalt op een ingespoten ongeldige BSN-record.
 6. OpenMetadata toont voor elke gold-tabel: eigenaar, doelbinding-tag,
    classificatie, bewaartermijn.

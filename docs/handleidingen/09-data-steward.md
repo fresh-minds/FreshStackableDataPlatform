@@ -19,7 +19,7 @@ Je bewaakt de governance van het platform. Je gebruikt het platform om:
 - Eigenaarschap, classificaties en doelbindingen actueel te houden
 - Lineage te valideren (van bron tot dashboard)
 - Glossary (CGM-begrippen) te onderhouden
-- Sensitive-queries van Wajong-arbeidsdeskundigen te reviewen
+- Sensitive-queries (4-eyes data-access-grants) te reviewen
 - Eindgebruikers te helpen bij begrip en interpretatie van data
 
 ---
@@ -45,8 +45,8 @@ Je bewaakt de governance van het platform. Je gebruikt het platform om:
 | `bronze` | **Ja** (kwaliteitscontrole) | Vergelijken bron met silver |
 | `silver` | **Ja** | DQ-bewaking, profiler |
 | `gold` | **Ja** | Validatie van marts |
-| `sensitive` | **Nee** | Niet jouw doel — alleen Wajong-arbeidsdeskundigen + admin |
-| `sandbox` | **Nee** | Researcher-zone |
+| `sensitive` | **Nee** | Niet jouw doel — alleen via 4-eyes data-access-grant + admin |
+| `sandbox` | **Nee** | Onderzoekszone (gepseudonimiseerd) |
 
 ### 3.2 Welke kolommen?
 
@@ -59,7 +59,7 @@ PII (BSN, naam, IBAN) zie je **volledig** voor DQ-controle. Medisch
 ### 3.3 Doelbindingen
 
 Purposes: **"sturingsinfo"** en **"kwaliteitscontrole"**. Sommige
-doel-specifieke marts (UC-04, UC-05) zijn voor jou alleen vanuit
+doel-specifieke marts zijn voor jou alleen vanuit
 kwaliteitscontrole-perspectief beschikbaar.
 
 ---
@@ -79,7 +79,7 @@ SELECT
   test_name,
   failures,
   last_run
-FROM   gold.uc07_dq_polisadm.test_resultaten_daily
+FROM   gold.<dq-schema>.test_resultaten_daily
 WHERE  status = 'failed'
 ORDER  BY last_run DESC;
 ```
@@ -107,7 +107,7 @@ Vermoeden: ingestion-issue. Je escaleert naar de data-engineer.
 **Dagelijks om 9:00.** Open OpenSearch / OPA decision-log:
 
 ```
-filter: catalog="sensitive" AND user_role="wajong_arbeidsdeskundige"
+filter: catalog="sensitive" AND user_role="data_engineer"
        AND timestamp >= "yesterday"
 ```
 
@@ -192,6 +192,6 @@ Zie [`docs/runbook.md` § 10](../runbook.md) voor de volledige procedure.
 
 ---
 
-**Vorige:** [08-researcher.md](08-researcher.md) ·
+**Vorige:** [README.md](README.md) ·
 **Volgende:** [10-data-engineer.md](10-data-engineer.md) ·
 **Index:** [README.md](README.md)

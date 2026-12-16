@@ -33,9 +33,9 @@ Direct: `https://platform.uwv-platform.local:8443/access-request`.
 ## Wat is "toegang aanvragen" hier?
 
 Het UWV-platform gebruikt **default-deny** met doelbinding (R-AVG-06). Jouw
-primaire rol (`wia_beoordelaar`, `crm_medewerker`, `researcher`, …)
+primaire rol (`data_steward`, `data_engineer`, …)
 bepaalt welke catalogs/schemas je *standaard* mag zien. Als je daarnaast
-toegang nodig hebt tot een andere zone — bv. `gold.uc05_client_360` —
+toegang nodig hebt tot een andere zone — bv. `gold.verkoop` —
 loopt dat via deze flow:
 
 1. Jij maakt een Task op het asset in OpenMetadata.
@@ -60,8 +60,8 @@ toegang aan"**. Of direct: <https://platform.uwv-platform.local:8443/access-requ
 
 | Veld | Wat je invult |
 |---|---|
-| **Welke dataset?** | OM-FQN — bv. `uwv-trino.gold.uc11_klantreis.mart_uc11_klantreis_events`. Vind 'm via OpenMetadata → Explore → klik op het asset → kopieer de FQN onder de titel. |
-| **Wie ben je?** | Je Keycloak-gebruikersnaam (eerste deel van je e-mail, bv. `researcher`, `fez.analist`). |
+| **Welke dataset?** | OM-FQN — bv. `uwv-trino.gold.verkoop.mart_orders_daily`. Vind 'm via OpenMetadata → Explore → klik op het asset → kopieer de FQN onder de titel. |
+| **Wie ben je?** | Je Keycloak-gebruikersnaam (eerste deel van je e-mail, bv. `data.engineer`). |
 | **Voor welk doel?** | Kies een doelbinding (AVG art. 5 lid 1b). |
 | **Hoe lang?** | Optioneel — bv. "2 maanden, t/m 2026-08-01". |
 | **Motivatie** | Korte uitleg: project, waarom de bestaande aggregaten niet volstaan, etc. |
@@ -90,38 +90,36 @@ De Owner/Reviewer:
 
 ## Voorbeelden
 
-### Voorbeeld 1 — Researcher wil naar UC-11 klantreis-mart
+### Voorbeeld 1 — Analist wil naar een gold-mart
 
 ```
-Asset:      uwv-trino.gold.uc11_klantreis.mart_uc11_klantreis_events
-Requester:  researcher
+Asset:      uwv-trino.gold.verkoop.mart_orders_daily
+Requester:  jan.jansen
 Purpose:    onderzoek
 Duration:   2 maanden, t/m 2026-08-01
-Motivation: UC-11 funnel-analyse — afsluitratio per kanaal. Synthetische
-            cohort + aggregaten, geen individuele BSN's.
+Motivation: Funnel-analyse — afsluitratio per kanaal. Alleen
+            aggregaten, geen individuele BSN's.
 ```
 
-Grant na approval: realm-role `data_access:gold.uc11_klantreis`.
+Grant na approval: realm-role `data_access:gold.verkoop`.
 
-> ⚠️ **Heads-up:** deze specifieke `mart_*` tabel heeft lineage geregistreerd
-> in OM en raakt op OM 1.12 momenteel de OpenSearch lineage-script bug —
-> de approval-PUT geeft 500. Zie de FAQ "Mijn aanvraag op een
-> `mart_*` of `uc11_*` tabel faalt met 500" onderaan voor de workaround
-> (admin kent de role handmatig toe). Een staging/silver-tabel uit
-> dezelfde catalog werkt nu wél foutloos via dezelfde grant.
+> ⚠️ **Heads-up:** `mart_*` tabellen met lineage in OM raken op OM 1.12
+> momenteel de OpenSearch lineage-script bug — de approval-PUT geeft 500.
+> Zie de FAQ "Mijn aanvraag op een `mart_*` tabel faalt met 500" onderaan
+> voor de workaround (admin kent de role handmatig toe).
 
-### Voorbeeld 2 — FEZ-analist wil bronze-data voor reconciliatie
+### Voorbeeld 2 — Data-engineer wil bronze-data voor reconciliatie
 
 ```
-Asset:      uwv-trino.bronze.uwv.polisadm_ikv
-Requester:  fez.analist
+Asset:      uwv-trino.bronze.verkoop.orders
+Requester:  data.engineer
 Purpose:    kwaliteitscontrole
 Duration:   2 weken
-Motivation: Q2 bronze-reconciliatie — silver/gold-aggregaten checken
-            tegen bronze na Q2-ETL-incident.
+Motivation: Bronze-reconciliatie — silver/gold-aggregaten checken
+            tegen bronze na een ETL-incident.
 ```
 
-Grant: `data_access:bronze.uwv`.
+Grant: `data_access:bronze.verkoop`.
 
 ---
 
@@ -174,7 +172,7 @@ niet ongeassigned blijft hangen. Wil je dat van een specifiek persoon
 afhangen? Zet die persoon expliciet als owner op het asset in
 OpenMetadata.
 
-**Mijn aanvraag op een `mart_*` of `uc11_*` tabel faalt met "500 server
+**Mijn aanvraag op een `mart_*` tabel faalt met "500 server
 error" tijdens approval — wat is dat?**
 Bekend probleem in OM 1.12 op assets **met lineage of data-products**:
 de `PUT /api/v1/feed/tasks/{id}/resolve` API gooit een
@@ -183,7 +181,7 @@ afgesloten → geen webhook → geen grant. Tijdelijke workaround tot OM-fix:
 laat de platform-admin het Keycloak realm-role
 `data_access:<catalog>.<schema>` met de hand toekennen. Tracking:
 [OS lineage script bug — onderzoekstaak (open)](improvements.md).
-Niet-lineage assets (bv. staging-tabellen in `bronze`/`gold.crm`) werken
+Niet-lineage assets (bv. staging-tabellen in `bronze`/`silver`) werken
 zonder probleem.
 
 **De bridge zegt 400 op mijn Task — wat ging er fout?**

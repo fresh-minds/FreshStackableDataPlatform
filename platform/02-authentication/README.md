@@ -52,7 +52,7 @@ voor de architectuurkeuze (broker vs. parallelle IDPs).
 
 | Bestand | Wijziging |
 |---|---|
-| [`infrastructure/helm/keycloak/realm-uwv.json`](../../infrastructure/helm/keycloak/realm-uwv.json) | `identityProviders[0]` (alias `entra`, OIDC v2.0) + 13 `identityProviderMappers` (11 group→role, 1 username, 1 TOTP-trigger) |
+| [`infrastructure/helm/keycloak/realm-uwv.json`](../../infrastructure/helm/keycloak/realm-uwv.json) | `identityProviders[0]` (alias `entra`, OIDC v2.0) + 5 `identityProviderMappers` (3 group→role, 1 username, 1 TOTP-trigger) |
 | [`infrastructure/helm/keycloak/values.yaml`](../../infrastructure/helm/keycloak/values.yaml) | `extraEnvVars` uitgebreid met `ENTRA_TENANT_ID` / `ENTRA_CLIENT_ID` / `ENTRA_CLIENT_SECRET` (uit Secret) |
 | [`platform/01-secrets/dev-secrets.yaml`](../01-secrets/dev-secrets.yaml) | `Secret keycloak-entra-broker` in `uwv-auth` (placeholders) |
 
@@ -89,12 +89,12 @@ Maak een client secret aan onder **Certificates & secrets** en noteer de
 
 #### 2. Group-GUIDs ophalen
 
-Voor elke van de 11 platform-rollen moet er één Entra security-group
+Voor elke van de 3 platform-rollen moet er één Entra security-group
 bestaan (idealiter `uwv-role-{rolename}`). Vraag de GUIDs op:
 
 ```bash
-az ad group show --group "uwv-role-wia_beoordelaar" --query id -o tsv
-# herhaal voor de andere 10 rollen
+az ad group show --group "uwv-role-data_steward" --query id -o tsv
+# herhaal voor data_engineer en platform_admin
 ```
 
 #### 3. Placeholders vervangen
@@ -112,9 +112,7 @@ sed -i.bak \
   infrastructure/helm/keycloak/realm-uwv.json
 
 # group-GUIDs (één regel per rol)
-for ROLE in wia_beoordelaar ww_handhaver wajong_arbeidsdeskundige \
-            crm_medewerker fez_analist data_steward data_engineer \
-            platform_admin researcher smz_planner proactief_dienstverlener; do
+for ROLE in data_steward data_engineer platform_admin; do
   GUID=$(az ad group show --group "uwv-role-$ROLE" --query id -o tsv)
   sed -i.bak "s/REPLACE_ME_GROUP_GUID_$ROLE/$GUID/g" \
     infrastructure/helm/keycloak/realm-uwv.json
@@ -158,13 +156,13 @@ Manueel:
    (interne UWV-accounts) of de knop **"Microsoft Entra ID"**.
 3. Kies "Microsoft Entra ID" — wordt geredirect naar
    `login.microsoftonline.com`. Log in met een Entra-testaccount dat lid
-   is van een van de 11 `uwv-role-*` security-groups.
+   is van een van de 3 `uwv-role-*` security-groups.
 4. Eerste login: Keycloak's "first broker login"-flow vraagt of je het
    account wil koppelen aan een bestaand UWV-account (op email-match) of
    een nieuw lokaal account wil aanmaken. Voor een schone Entra-only flow:
    kies "Add to existing account" alleen als je dezelfde gebruiker al in
    de realm hebt; anders "Review profile" en doorgaan.
-5. Eindresultaat: portal-topbar toont je rol-badge (bv. `wia_beoordelaar`)
+5. Eindresultaat: portal-topbar toont je rol-badge (bv. `data_steward`)
    en je email — gefedereerd via Entra.
 
 ### Bekende valkuilen

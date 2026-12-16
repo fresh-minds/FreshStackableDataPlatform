@@ -5,6 +5,11 @@ maar inventariseert verbeterruimte op alle vlakken: security, betrouwbaarheid,
 performance, observability, compliance, data-kwaliteit, dev-ex en
 architectuur.
 
+**Update 2026-12-16** — alle voorbeeld-use-cases (UC-01 … UC-12), de
+business-persona's, `data-generation/`, `spark-jobs/` en de Power BI /
+Databricks-varianten zijn uit de repo verwijderd. Punten hieronder die naar
+die onderdelen verwijzen zijn vervallen en staan er alleen nog als historie.
+
 **Update 2026-05-11** — self-service data access opgepakt via
 [ADR-0008](adr/0008-self-service-data-access.md): nieuwe service
 `platform/18-om-access-bridge/` brugt OpenMetadata Request Access-Tasks naar
@@ -37,7 +42,7 @@ voor opvolg-werk.
 | 1.9 | **Geen Grafana-dashboards UWV-specifiek** — alleen de defaults uit kube-prometheus-stack | `infrastructure/helm/prometheus-stack/` | 🟡 | M |
 | 1.10 | **Geen KafkaTopic CRDs** — `auto.create.topics=true` in dev | `platform/06-kafka/` | 🟠 | S |
 | 1.11 | **`pseudonymize.sql` macro nergens gebruikt** in de dbt-models | `dbt/models/` | 🟡 | S |
-| 1.12 | **UC-02 placeholder-mart absent** ondanks vermelding in [`docs/use-cases/uc02-wajong-ai.md`](use-cases/uc02-wajong-ai.md) | `dbt/models/marts/uc02_wajong/` | 🟡 | S |
+| 1.12 | ~~UC-02 placeholder-mart absent~~ — vervallen: use-cases verwijderd | — | ✅ | — |
 | 1.13 | **`tests/integration/` is leeg** — alleen smoke + e2e | `tests/integration/` | 🟡 | M |
 | 1.14 | **`platform/13-openmetadata-config/ingestion-pipelines/` is leeg** — directory aangemaakt, geen content | — | 🟡 | S |
 | 1.15 | **Geen pre-commit hooks** ondanks vermelding in master-prompt §4 (`pre-commit-config.yaml`) | repo-root | 🟡 | S |

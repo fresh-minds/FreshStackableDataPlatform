@@ -28,9 +28,9 @@ in een handleiding die in detail beschrijft wat je dagelijks doet.
 
     ---
 
-    Je gaat met het platform werken vanuit een business-rol — WIA-beoordelaar,
-    WW-handhaver, CRM-medewerker, FEZ-analist, researcher, … Je werkt via
-    de portal, Superset-dashboards en (soms) ad-hoc Trino-queries.
+    Je gaat met het platform werken als data-consument (bv. analist) met een
+    data-access-grant. Je werkt via de portal, Superset-dashboards en (soms)
+    ad-hoc Trino-queries.
 
     [:octicons-arrow-right-24: Naar pad 1](#pad-1-eindgebruiker-business-rollen)
 
@@ -85,15 +85,14 @@ platform werkt:
 
 ## Pad 1 — Eindgebruiker (business-rollen)
 
-Voor: WIA-beoordelaar, WW-handhaver, Wajong-arbeidsdeskundige,
-CRM-medewerker, FEZ-analist, SMZ-planner, proactief dienstverlener,
-researcher.
+Voor: data-consumenten (analisten) die via een `data_access:<catalog>.<schema>`-grant
+met het platform werken.
 
 ### Stap 1 · Krijg je account
 
-Je platform-admin maakt je Keycloak-account aan en kent één primaire rol
-toe (bv. `wia_beoordelaar`, `researcher`). Die rol bepaalt welke catalogs
-en schemas je standaard mag zien — geen handmatige permissies nodig.
+Je platform-admin maakt je Keycloak-account aan. Toegang tot data vraag je
+per schema aan via de portal (zie stap 5); na approval krijg je automatisch
+een `data_access:<catalog>.<schema>`-rol.
 
 ### Stap 2 · Log in op de portal
 
@@ -106,7 +105,7 @@ en schemas je standaard mag zien — geen handmatige permissies nodig.
 ### Stap 3 · Verken **Mijn werkplek**
 
 Op de portal-landing zie je alleen de applicaties waarvoor jouw rol een
-grant heeft. Typische set voor business-rollen: Superset (dashboards),
+grant heeft. Typische set voor data-consumenten: Superset (dashboards),
 Trino (ad-hoc queries via DBeaver/CLI), OpenMetadata (catalog, lineage).
 NiFi/Airflow/Kafka zijn voor het platform-team — die zie je niet.
 
@@ -117,14 +116,9 @@ workflows met voorbeelden · escalatie bij problemen.
 
 | Rol | Domein | Handleiding |
 |---|---|---|
-| WIA-beoordelaar | AG / WIA | [01-wia-beoordelaar](../handleidingen/01-wia-beoordelaar.md) |
-| WW-handhaver | WW / Handhaving | [02-ww-handhaver](../handleidingen/02-ww-handhaver.md) |
-| Wajong-arbeidsdeskundige | AG / Wajong (4-eyes) | [03-wajong-arbeidsdeskundige](../handleidingen/03-wajong-arbeidsdeskundige.md) |
-| CRM-medewerker | Klantcontact | [04-crm-medewerker](../handleidingen/04-crm-medewerker.md) |
-| FEZ-analist | Financiën / Beleid | [05-fez-analist](../handleidingen/05-fez-analist.md) |
-| SMZ-planner | Sociaal-medische zaken | [06-smz-planner](../handleidingen/06-smz-planner.md) |
-| Proactief dienstverlener | Toeslagenwet | [07-proactief-dienstverlener](../handleidingen/07-proactief-dienstverlener.md) |
-| Researcher | Onderzoek (sandbox) | [08-researcher](../handleidingen/08-researcher.md) |
+| Data-steward | Datakwaliteit, governance | [09-data-steward](../handleidingen/09-data-steward.md) |
+| Data-engineer | Pipelines, ingestion | [10-data-engineer](../handleidingen/10-data-engineer.md) |
+| Platform-admin | Cluster, security | [11-platform-admin](../handleidingen/11-platform-admin.md) |
 
 ### Stap 5 · Extra data nodig?
 
@@ -259,7 +253,6 @@ make deploy MODE=k3d           # end-to-end, ~15-30 min op een fatsoenlijke lapt
 make cluster         MODE=k3d
 make bootstrap       MODE=k3d
 make deploy-platform MODE=k3d
-make seed
 make test
 ```
 
@@ -297,6 +290,5 @@ make aks-down     # aks: terraform destroy
 ## Volgende stappen
 
 - Helemaal nieuw? Lees eerst de [Home-pagina](../index.md) voor de 30-seconden-pitch.
-- Op zoek naar concrete business-flows? Bekijk de [Use cases](../use-cases/index.md) — 11 scenario's van WIA-funnel tot integrale klantreis.
 - Beslissingen begrijpen? De [ADR-index](../adr/index.md) legt de fundamentele keuzes vast.
 - Iets onduidelijk? Open een issue op [GitHub](https://github.com/fresh-minds/FreshStackableDataPlatform/issues) of escaleer via je platform-admin.

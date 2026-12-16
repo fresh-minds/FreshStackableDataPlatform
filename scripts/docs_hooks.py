@@ -1,6 +1,6 @@
 """MkDocs hooks: rewrite repo-relative links to GitHub blob URLs.
 
-Veel docs (handleidingen, use-cases, ADRs) verwijzen naar repo-bestanden
+Veel docs (handleidingen, ADRs) verwijzen naar repo-bestanden
 BUITEN de docs/-tree — `../../dbt/models/...`, `../../opa-policies-src/...`,
 `../../platform/...`. Die werken in de repo (GitHub-blob preview) maar niet
 in de gerenderde docs-site. Deze hook converteert ze tijdens de build naar

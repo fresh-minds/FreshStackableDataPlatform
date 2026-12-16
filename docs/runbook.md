@@ -4,7 +4,7 @@ Operationele handleiding voor het draaien, monitoren, herstellen en uitbreiden
 van het UWV Reference Data Platform. Dekt cluster-lifecycle, component-
 healthchecks, 6 incident-scenario's, backup & restore (Postgres + MinIO +
 Keycloak), upgrade-procedures (operators, Helm-charts, dbt-packages,
-Kubernetes), synthetische data-reseed, OPA-policy-deploy, observability +
+Kubernetes), data-herladen, OPA-policy-deploy, observability +
 alert-tuning en compliance-evidence-collectie.
 
 ---
@@ -293,9 +293,8 @@ sed -i 's/releaseVersion: "26\.3\.0"/releaseVersion: "27.0.0"/' \
 # 2. Test in een k3d-mode:
 make clean && make deploy MODE=k3d
 
-# 3. Test smoke + e2e:
+# 3. Test smoke:
 make smoke
-make e2e
 
 # 4. Bump op cloud (eerst stackit, daarna aks):
 make deploy-platform MODE=stackit
@@ -356,39 +355,32 @@ Bij een minor-bump ALTIJD eerst in `dev-stackable-rg`, dan productie.
 
 ---
 
-## 7. Synthetische data herladen
+## 7. Data herladen
 
-```bash
-make seed
-```
+Er wordt geen synthetische demo-data meer meegeleverd. Data komt binnen via:
 
-Dit:
-1. Genereert 10k synthetische cliënten + bijbehorende entiteiten in `data-generation/output/`.
-2. Pusht ze als JSONL naar `s3://uwv-raw/<domain>/<entity>/dt=YYYY-MM-DD/`.
-3. Triggert dbt-run (in een Airflow-DAG) die silver + gold rebuilt.
+- **CSV-upload in de portal** → `incoming/<bron>/` in MinIO → DAG
+  `ingest_csv_<bron>` (zie [CSV-upload](handleidingen/csv-upload.md));
+- **Bestanden in `s3a://uwv-raw/<bron>/`** → DAG `bronze_watch` (per
+  bron-YAML met `mode: bronze_watch`);
+- **dbt** via de DAGs `silver_<domein>` / `gold_<use-case>_<mart>` (Cosmos).
 
 ### 7.1 Ingestion-debug-checklist
 
-Wanneer een `make seed` niet doorkomt tot in de marts:
-
 ```bash
-# 1. Staan de raw JSONL files in MinIO?
+# 1. Staan de raw files in MinIO?
 kubectl -n uwv-platform exec deploy/mc-pod -- mc ls local/uwv-raw/
 
-# 2. Heeft Airflow de seed-DAG getriggerd?
+# 2. Heeft de ingest-DAG gedraaid?
 kubectl -n uwv-platform exec sts/uwv-airflow-webserver-default -- \
-  airflow dags list-runs -d synthetic_data_load --state success --limit 1
+  airflow dags list-runs -d <dag_id> --state success --limit 1
 
 # 3. Zijn de bronze tabellen in Hive zichtbaar?
 kubectl -n uwv-platform exec sts/uwv-trino-coordinator-default -- \
-  trino --execute "SHOW TABLES IN bronze.uwv;"
-
-# 4. Heeft dbt de marts gebouwd?
-kubectl -n uwv-platform exec sts/uwv-trino-coordinator-default -- \
-  trino --execute "SELECT count(*) FROM gold.uc01_wia_funnel.fct_funnel;"
+  trino --execute "SHOW TABLES IN bronze.<schema>;"
 ```
 
-### 7.2 Volledige data-wipe + reseed
+### 7.2 Volledige data-wipe
 
 Soms wil je terug naar nul (bv. na schema-changes in een staging-model):
 
@@ -400,34 +392,12 @@ kubectl -n uwv-platform exec deploy/mc-pod -- bash -c '
   mc rm --recursive --force local/uwv-gold/
 '
 
-# Drop alle Hive-tabellen
+# Drop de Hive-schema's
 kubectl -n uwv-platform exec sts/uwv-trino-coordinator-default -- \
-  trino --execute "DROP SCHEMA bronze.uwv CASCADE; ..."
-
-# Reseed
-make seed
-make dbt-build-uc11
+  trino --execute "DROP SCHEMA bronze.<schema> CASCADE; ..."
 ```
 
-### 7.3 Spark streaming-bronze stuck
-
-Als `streaming-bronze` SparkApplication blijft hangen (zie ook
-[`platform/08-spark/apps/streaming-bronze.yaml`](../platform/08-spark/apps/streaming-bronze.yaml)
-header — momenteel uitgeschakeld in `kustomization.yaml`):
-
-```bash
-# Driver + executor pods inspecteren
-kubectl -n uwv-platform get pods -l spark-app-name=streaming-bronze
-kubectl -n uwv-platform logs <driver-pod> --tail=200
-
-# Force restart: delete CR + opnieuw applyen
-kubectl -n uwv-platform delete sparkapplication streaming-bronze
-kubectl apply -k platform/08-spark/
-```
-
-> **MEMORY note** (uit `MEMORY.md`): `deleteOnTermination: false` laat
-> zombie pods achter — gebruik `kubectl get pods` om ze handmatig op te
-> ruimen.
+Daarna de ingest- en transform-DAGs opnieuw triggeren.
 
 ---
 
@@ -545,7 +515,7 @@ landt.
 | R-BIO-23 (3-2-1 backup) | Postgres backup CronJob + off-cluster mirror | `kubectl -n uwv-data get cronjob postgres-backup` |
 | R-NIS2-03 (supply chain) | SBOM per release | GitHub Actions: artifact `sbom-*.cdx.json` per build |
 | R-NIS2-04 (incident detect) | Alert-pipeline + runbook §9 | `make alert-test` |
-| AI Act art. 11 (DPIA) | Per UC met `risk_tier: hoog` | `docs/use-cases/uc02-wajong-ai.md` etc. — DPIA-link in frontmatter |
+| AI Act art. 11 (DPIA) | Per UC met `risk_tier: hoog` | De use-case-spec — DPIA-link in frontmatter |
 
 ### 10.2 Evidence-pakket genereren
 

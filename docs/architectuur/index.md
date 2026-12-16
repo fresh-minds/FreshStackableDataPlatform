@@ -21,7 +21,7 @@ flowchart LR
     ingestion["**Ingestie**<br/>Apache NiFi + Kafka"]
     storage["**Opslag & Verwerking**<br/>MinIO + Hive Metastore"]
     transformation["**Transformatie & Modellen**<br/>Apache Spark + Trino + OPA"]
-    consumption["**BI / Analytics**<br/>Apache Superset + UWV Lab (Jupyter) + Power BI"]
+    consumption["**BI / Analytics**<br/>Apache Superset + UWV Lab (Jupyter)"]
     ingestion --> storage
     storage --> transformation
     transformation --> consumption
@@ -34,8 +34,8 @@ Auth/authz en observability raken alle componenten — zie
 
 | Laag in referentie-arch. | Component in deze repo |
 |---|---|
-| Bronnen | `data-generation/` — synthetische generators voor Polisadm/WW/WIA/Wajong/CRM/FEZ |
-| Ingestie & integratie | Spark Structured Streaming uit `s3a://uwv-raw/` (`platform/08-spark/apps/`) + NiFi/Kafka-templates onder `nifi-flows/templates/` (operators uit in deze release) |
+| Bronnen | Bestanden in `s3a://uwv-raw/` en CSV-uploads via de portal |
+| Ingestie & integratie | Airflow-DAGs (`bronze_watch`, CSV-batch) + NiFi/Kafka-templates onder `nifi-flows/templates/` (operators uit in deze release) |
 | Opslag (lakehouse, medallion) | MinIO (`platform/03-storage/`) + Delta-tabellen + `platform/05-hive-metastore/` |
 | Processing & ML | `platform/08-spark/apps/` (PySpark via SparkApplication) + `dbt/` (Trino-side transforms) |
 | Semantische laag | dbt-marts (`dbt/models/marts/uc0x_*/`) + Trino views (`gold` catalog) |
@@ -84,7 +84,6 @@ Eindgebruikers consumeren via dashboards en SQL.
 |---|---|---|
 | [Apache Superset](componenten.md#superset) | Dashboards en SQL Lab — primaire UI voor de meeste eindgebruikers. | Dashboards en ad-hoc analyse voor business-rollen — zonder SQL hoeven kennen. |
 | [UWV Lab (Jupyter)](componenten.md#jupyter) | Notebook-werkomgeving — Python/SQL op bronze/silver/gold/sensitive, met Git-integratie. | Interactief data verkennen en analyseren — Trino, Delta, MinIO, OpenMetadata vanuit één Python-kernel; werk versioneren met Git. |
-| [Power BI](componenten.md#powerbi) | Dashboards en self-service exploration via Microsoft Fabric / Power BI (eigen Azure-tenant SSO). | Curated dashboards bovenop het lakehouse + composite-model self-service voor analisten met DAX/Excel-skills. |
 
 ### Data Discovery { #discovery }
 

@@ -14,8 +14,7 @@ Outputs:
   docs/architectuur/naming.md        — naming conventions
   docs/architectuur/referentie.md    — link naar originele referentiearch
   docs/index.md                       — site-landing
-  docs/rollen/index.md                — overzicht 12 rollen + matrix
-  docs/use-cases/index.md             — UC overzicht
+  docs/rollen/index.md                — overzicht rollen + matrix
   docs/adr/index.md                   — ADR overzicht
   docs/security.md                    — security policy (kopie van SECURITY.md)
 
@@ -289,21 +288,11 @@ met NORA, AVG, BIO/BIO2, NIS2 en de AI Act.
 
     ---
 
-    {role_count} rollen met elk eigen handleiding: WIA-beoordelaar,
-    WW-handhaver, data-engineer, platform-admin, … Toegang en data-zichtbaarheid
+    {role_count} rollen met elk eigen handleiding: data-steward,
+    data-engineer, platform-admin, … Toegang en data-zichtbaarheid
     komen uit OPA-policies en Keycloak-rollen.
 
     [:octicons-arrow-right-24: Bekijk rollen](rollen/index.md)
-
--   :material-target:{{ .lg .middle }} **Use cases**
-
-    ---
-
-    12 concrete business-flows — van WIA-funnel (UC-01) tot
-    FOCUS FinOps (UC-12) — met scope, CGM-entiteiten, doelbinding
-    en AI-Act-classificatie.
-
-    [:octicons-arrow-right-24: Bekijk use cases](use-cases/index.md)
 
 -   :material-clipboard-text:{{ .lg .middle }} **Beslissingen**
 
@@ -352,7 +341,6 @@ echo "127.0.0.1 keycloak.uwv-platform.local \\
 make cluster        # k3d cluster create
 make bootstrap      # cert-manager, MinIO, Postgres, Keycloak, Stackable operators
 make deploy-platform # Trino, Spark, Airflow, Superset, OpenMetadata
-make seed           # synthetische data laden (10k cliënten)
 make test           # smoke tests
 ```
 
@@ -454,8 +442,8 @@ Auth/authz en observability raken alle componenten — zie
 
 | Laag in referentie-arch. | Component in deze repo |
 |---|---|
-| Bronnen | `data-generation/` — synthetische generators voor Polisadm/WW/WIA/Wajong/CRM/FEZ |
-| Ingestie & integratie | Spark Structured Streaming uit `s3a://uwv-raw/` (`platform/08-spark/apps/`) + NiFi/Kafka-templates onder `nifi-flows/templates/` (operators uit in deze release) |
+| Bronnen | Bestanden in `s3a://uwv-raw/` en CSV-uploads via de portal |
+| Ingestie & integratie | Airflow-DAGs (`bronze_watch`, CSV-batch) + NiFi/Kafka-templates onder `nifi-flows/templates/` (operators uit in deze release) |
 | Opslag (lakehouse, medallion) | MinIO (`platform/03-storage/`) + Delta-tabellen + `platform/05-hive-metastore/` |
 | Processing & ML | `platform/08-spark/apps/` (PySpark via SparkApplication) + `dbt/` (Trino-side transforms) |
 | Semantische laag | dbt-marts (`dbt/models/marts/uc0x_*/`) + Trino views (`gold` catalog) |
@@ -559,9 +547,7 @@ def _render_role_matrix(comps: list[Component]) -> str:
                 all_roles.add(r)
 
     role_order = [
-        "wia_beoordelaar", "ww_handhaver", "wajong_arbeidsdeskundige",
-        "crm_medewerker", "fez_analist", "smz_planner", "proactief_dienstverlener",
-        "researcher", "data_steward", "data_engineer", "platform_admin",
+        "data_steward", "data_engineer", "platform_admin",
     ]
     # Behoud volgorde + voeg onbekende rollen toe.
     roles = [r for r in role_order if r in all_roles] + sorted(all_roles - set(role_order))
@@ -601,7 +587,7 @@ de OPA-policies zijn 1-op-1.
 | `silver` | `uwv-silver` | Geconformeerd, gepseudonimiseerd waar mogelijk | analisten + engineers |
 | `gold` | `uwv-gold` | CGM-conforme business products | domein-rollen via RBAC |
 | `sensitive` | `uwv-sensitive` | Bijzondere persoonsgegevens (art. 9 AVG, medisch) | strikt; 4-eyes principe |
-| `sandbox` | `uwv-sandbox` | Gepseudonimiseerd — voor researchers | researcher (read-only) |
+| `sandbox` | `uwv-sandbox` | Gepseudonimiseerd — voor onderzoek | via data-access-grant (read-only) |
 
 ## Toegangsstrategie
 
@@ -625,12 +611,11 @@ onveranderd (zie [ADR-0002](../adr/0002-iceberg-vs-delta.md)).
 
 Dit volgt 1-op-1 de rol-handleidingen:
 
-- **WIA-beoordelaar / Wajong-arbeidsdeskundige / etc.** → primair `gold`,
-  beperkt `silver` (eigen domein). Geen `bronze`.
+- **Data-consumenten (analisten)** → primair `gold` via een
+  `data_access:<catalog>.<schema>`-grant. Geen `bronze`.
 - **Data-engineer** → `bronze` (JIT), `silver`, `gold`, `sensitive` (alleen
   via break-glass).
 - **Data-steward** → read-only over alle zones (governance).
-- **Researcher** → uitsluitend `sandbox`.
 - **Platform-admin** → alles, maar elke query wordt audit-logged (zie
   [Runbook § 10.3](../runbook.md#103-per-release-audit-trail)).
 
@@ -679,11 +664,8 @@ sequenceDiagram
 
 - **Realm:** `uwv` in [`infrastructure/helm/keycloak/realm-uwv.json`](https://github.com/fresh-minds/FreshStackableDataPlatform/blob/main/infrastructure/helm/keycloak/realm-uwv.json)
 - **Mock-rollen** in deze referentie:
-    - Business: `wia_beoordelaar`, `ww_handhaver`, `wajong_arbeidsdeskundige`,
-      `crm_medewerker`, `fez_analist`, `smz_planner`, `proactief_dienstverlener`,
-      `researcher`
     - Tech: `data_steward`, `data_engineer`, `platform_admin`
-- **MFA:** TOTP verplicht voor tech-rollen; aanbevolen voor business-rollen
+- **MFA:** TOTP verplicht voor tech-rollen; aanbevolen voor data-consumenten
   (configureerbaar in realm-export).
 - **Token-claim** `groups` bevat de Keycloak-groepen → mapt naar OPA-rollen.
 
@@ -706,7 +688,7 @@ De Rego-policies in [`opa-policies-src/`](https://github.com/fresh-minds/FreshSt
 | `trino-base.rego` | OIDC token-validatie, role-mapping |
 | `trino-data-access.rego` | Catalog/schema/table-toegang per rol |
 | `trino-doelbinding.rego` | Doelbinding (purpose) afdwingen op gold-tabellen |
-| `trino-row-filters.rego` | Rij-filters per rol (bijv. WW-handhaver ziet alleen WW-claims) |
+| `trino-row-filters.rego` | Rij-filters per rol (standaard geen; voorbeeld in de file) |
 | `trino-column-masks.rego` | Kolom-maskering (PII, gezondheid → hash of `***`) |
 | `trino-uwv-roles.rego` | UWV-rol-definities (single source) |
 
@@ -716,8 +698,8 @@ Build van de bundle: `scripts/build-opa-bundle.sh`, geïntegreerd in
 !!! tip "Doelbinding eerst"
     Bij elke query controleert OPA of er een **geldig doel** is meegegeven
     (bijv. `uitkering`, `handhaving`, `onderzoek`). Zonder doel: deny.
-    Doelbinding is harder dan rol — een WIA-beoordelaar zonder doel
-    `uitkering` krijgt ook in zijn eigen mart geen data.
+    Doelbinding is harder dan rol — ook met een geldige
+    `data_access:<catalog>.<schema>`-grant krijg je zonder passend doel geen data.
 
 ## Zie ook
 
@@ -752,7 +734,7 @@ platform:
 |---|---|
 | **Trino-catalogs** | Templates onder `platform/09-trino/catalogs/*.yaml.tmpl` worden gerenderd door `scripts/render-trino-catalogs.sh` op basis van `table_format`. Connector wordt `delta-lake` of `iceberg`. |
 | **dbt** | `dbt_project.yml` zet `vars: table_format: "{{{{ env_var('TABLE_FORMAT', 'delta') }}}}"`. Macro `table_format_properties()` levert de juiste `properties{{}}` per model. |
-| **Spark** | Env var `TABLE_FORMAT` op `SparkApplication`. Helper `spark-jobs/lib/lakehouse_io.py` schakelt `write_iceberg()` vs `write_delta()`. |
+| **Spark** | Env var `TABLE_FORMAT` op `SparkApplication`. Eigen jobs lezen die env om `write_iceberg()` vs `write_delta()` te kiezen. |
 | **NiFi** | Twee templates onder `nifi-flows/templates/{{iceberg,delta}}/`. Per default deployen we de Delta-variant (= NiFi → Kafka, en Spark schrijft Delta). |
 | **Airflow** | DAGs lezen `Variable.get("TABLE_FORMAT")`. Maintenance-DAG kiest `OPTIMIZE`/`VACUUM` (Delta) of `expire_snapshots`/`rewrite_data_files` (Iceberg). |
 
@@ -811,9 +793,9 @@ en logs een stuk eenvoudiger. Alle componenten houden zich hieraan.
 
 | Pattern | Voorbeelden |
 |---|---|
-| `bronze.uwv.<entity>` | `bronze.uwv.wia_aanvraag`, `bronze.uwv.ww_uitkering` |
-| `silver.<domain>.<entity>` | `silver.wia.aanvraag_pseudo`, `silver.crm.contact` |
-| `gold.<uc_id>.<artifact>` | `gold.uc01_wia_funnel.daily_kpi`, `gold.uc05_client_360.profile` |
+| `bronze.uwv.<entity>` | `bronze.uwv.verkoop_order` |
+| `silver.<domain>.<entity>` | `silver.verkoop.order_pseudo`, `silver.klant.contact` |
+| `gold.<uc_id>.<artifact>` | `gold.verkoop_kpi.daily_kpi`, `gold.klantprofiel.profile` |
 | `sensitive.<domain>.<entity>` | `sensitive.medisch.diagnose` |
 
 Domein-codes: `ww`, `wia`, `wajong`, `crm`, `fez`, `polisadm`, `smz`.
@@ -828,7 +810,7 @@ Voorbeelden:
 
 - `stg_wia_aanvraag.sql` — staging-laag
 - `int_wia_funnel_daily.sql` — intermediate
-- `mart_uc01_wia_funnel_daily.sql` — mart (gold)
+- `mart_verkoop_kpi_daily.sql` — mart (gold)
 
 ## Kafka-topics
 
@@ -891,14 +873,14 @@ repo-root als ware ze A4-rapporten. Voor implementatie-details zie de
 
 Het platform is "klaar" wanneer:
 
-1. `make cluster && make bootstrap && make deploy-platform && make seed && make test`
+1. `make cluster && make bootstrap && make deploy-platform && make test`
    slaagt op een schoon k3d-cluster.
 2. Superset toont dashboard "WIA Funnel" met 7 dagen synthetische data voor
    rol `data_steward`.
 3. OpenMetadata toont end-to-end lineage van synthetische bron → dbt-model →
    Superset chart.
 4. OPA weigert query op `client_360.bsn` voor rol zonder doel "uitkering";
-   maskeert BSN voor `crm_medewerker`.
+   maskeert BSN voor rollen zonder `can_see_pii`.
 5. dbt-test `bsn_valid` faalt op een ingespoten ongeldige BSN-record.
 6. OpenMetadata toont voor elke gold-tabel: eigenaar, doelbinding-tag,
    classificatie, bewaartermijn.
@@ -921,36 +903,23 @@ description: Welke rollen het platform onderscheidt en wie wat ziet.
 
 # Rollen op het platform
 
-Het platform onderscheidt **11 menselijke rollen** + **1 systeemrol**,
+Het platform onderscheidt **3 menselijke rollen** + **1 systeemrol**,
 gemodelleerd in [`infrastructure/helm/keycloak/realm-uwv.json`](https://github.com/fresh-minds/FreshStackableDataPlatform/blob/main/infrastructure/helm/keycloak/realm-uwv.json)
 en [`opa-policies-src/data/uwv_role_mappings.json`](https://github.com/fresh-minds/FreshStackableDataPlatform/blob/main/opa-policies-src/data/uwv_role_mappings.json).
-
-## Business-rollen (eindgebruikers)
-
-| # | Rol | Domein | Handleiding |
-|---|---|---|---|
-| 1 | WIA-beoordelaar | AG / WIA | [01-wia-beoordelaar](../handleidingen/01-wia-beoordelaar.md) |
-| 2 | WW-handhaver | WW | [02-ww-handhaver](../handleidingen/02-ww-handhaver.md) |
-| 3 | Wajong-arbeidsdeskundige | AG / Wajong | [03-wajong-arbeidsdeskundige](../handleidingen/03-wajong-arbeidsdeskundige.md) |
-| 4 | CRM-medewerker | CRM / Klantcontact | [04-crm-medewerker](../handleidingen/04-crm-medewerker.md) |
-| 5 | FEZ-analist | Financiën | [05-fez-analist](../handleidingen/05-fez-analist.md) |
-| 6 | SMZ-planner | Sociaal-medische zaken | [06-smz-planner](../handleidingen/06-smz-planner.md) |
-| 7 | Proactief dienstverlener | Toeslagenwet (proactief) | [07-proactief-dienstverlener](../handleidingen/07-proactief-dienstverlener.md) |
-| 8 | Researcher | Onderzoek (sandbox) | [08-researcher](../handleidingen/08-researcher.md) |
 
 ## Technische rollen (platform-team)
 
 | # | Rol | Verantwoordelijkheid | Handleiding |
 |---|---|---|---|
-| 9 | Data-steward | Datakwaliteit, governance, lineage | [09-data-steward](../handleidingen/09-data-steward.md) |
-| 10 | Data-engineer | Pipelines, ingestion, transformaties | [10-data-engineer](../handleidingen/10-data-engineer.md) |
-| 11 | Platform-admin | Cluster, security, break-glass | [11-platform-admin](../handleidingen/11-platform-admin.md) |
+| 1 | Data-steward | Datakwaliteit, governance, lineage | [09-data-steward](../handleidingen/09-data-steward.md) |
+| 2 | Data-engineer | Pipelines, ingestion, transformaties | [10-data-engineer](../handleidingen/10-data-engineer.md) |
+| 3 | Platform-admin | Cluster, security, break-glass | [11-platform-admin](../handleidingen/11-platform-admin.md) |
 
 ## Systeemrol
 
 | # | Rol | Functie | Handleiding |
 |---|---|---|---|
-| 12 | Smoketest | Service-account voor automated tests + dbt-runs | [12-smoketest-systeem](../handleidingen/12-smoketest-systeem.md) |
+| 4 | Smoketest | Service-account voor automated tests + dbt-runs | [12-smoketest-systeem](../handleidingen/12-smoketest-systeem.md) |
 
 ## Zes regels die voor iedereen gelden
 
@@ -968,58 +937,6 @@ en [`opa-policies-src/data/uwv_role_mappings.json`](https://github.com/fresh-min
 Een ✓ in `keycloak` betekent dat alle rollen erover SSO'en. Voor `multica`,
 `prometheus`, en sommige observability-componenten beperken we toegang
 expliciet tot platform-rollen.
-"""
-
-
-def render_use_cases_index() -> str:
-    return f"""---
-title: Use cases — overzicht
-description: 12 concrete business-flows met scope, doelbinding, CGM-entiteiten en datapad.
----
-
-# Use cases
-
-Twaalf use-case-specs onder [`use-cases/`](https://github.com/fresh-minds/FreshStackableDataPlatform/tree/main/docs/use-cases),
-elk met scope, CGM-entiteiten, doelbinding, AI-Act-classificatie en
-Definition-of-Done-anchors.
-
-| ID | Titel | Status | Domein | AI-Act |
-|---|---|---|---|---|
-| [UC-01](uc01-wia-funnel.md) | WIA-funnel-dashboard (DoD-anchor) | Mart aanwezig | AG/WIA | Laag |
-| [UC-02](uc02-wajong-ai.md) | Wajong AI-ondersteuning (hoog-risico) | Placeholder | AG/Wajong | **Hoog** |
-| [UC-03](uc03-ww-risk.md) | WW-risico-screening (verboden-grens) | Placeholder + guard-test | WW | Verboden-grens |
-| [UC-04](uc04-proactieve-tw.md) | Proactieve TW-eligibility | Mart aanwezig | TW | Beperkt |
-| [UC-05](uc05-client-360.md) | Klant-360 (gepseudonimiseerd) | Mart aanwezig | CRM | Laag |
-| [UC-06](uc06-schadelast.md) | Schadelast-prognose 5 jaar | Mart aanwezig | FEZ | Laag |
-| [UC-07](uc07-dq-polisadm.md) | DQ-dagrapport polisadministratie | Mart aanwezig | Polisadm | n.v.t. |
-| [UC-08](uc08-smz-planning.md) | SMZ-capaciteitsplanning | Placeholder | SMZ | Beperkt |
-| [UC-09](uc09-reint-effect.md) | Re-integratie-effectmeting | Mart aanwezig | Re-integratie | Beperkt |
-| [UC-10](uc10-gegevensdiensten.md) | Gegevensdiensten-API | Placeholder | Cross-domein | n.v.t. |
-| [UC-11](uc11-klantreis.md) | Integrale Klantreis (event-stream + fasen) | Mart aanwezig · [walkthrough](uc11-klantreis-walkthrough.md) | Cross-domein | Beperkt |
-| [UC-12](uc12-focus-finops.md) | FOCUS FinOps — kostenrapportage | Mart aanwezig · [Power BI-variant](uc12-focus-finops-powerbi.md) | FinOps | Laag |
-
-## UC-11 — speciale walkthrough
-
-UC-11 heeft een aparte **demo-walkthrough** in
-[uc11-klantreis-walkthrough](uc11-klantreis-walkthrough.md) —
-stap-voor-stap rondleiding door alle platform-onderdelen, met directe
-links naar de live UI's (portal, dbt-docs, OpenMetadata, Trino, Airflow,
-Superset). Handig als presentatie-script of als onboarding-tour.
-
-## Use-case format
-
-Elke spec volgt dezelfde indeling:
-
-- **Status in deze repo** — Volledig geïmplementeerd / Placeholder
-- **Domein** — bv. AG/WIA, WW, CRM, FEZ
-- **Risicoclassificatie** — laag / beperkt / hoog / verboden-grens (per AI Act)
-- **AVG-grondslag** — art. 6 lid 1{{a,b,c,d,e,f}}
-- **Bewaartermijn (gold)** — typisch 7 jaar (besluitvormingsdata)
-- **Probleem** — waarom deze use-case bestaat
-- **Doel** — wat moet er anders zijn na implementatie
-- **Data** — bronnen, klassificaties, CGM-entiteiten
-- **Architectuur-pad** — concrete repo-bestanden van bron → dashboard
-- **DoD-anchor** — welk dbt-model + welke OPA-test bewijst dat het werkt
 """
 
 
@@ -1089,10 +1006,7 @@ De architectuur-documentatie staat nu onder
 
 HANDLEIDINGEN_DIR = DOCS_DIR / "handleidingen"
 HANDBOEK_GUIDES = [
-    "01-wia-beoordelaar", "02-ww-handhaver", "03-wajong-arbeidsdeskundige",
-    "04-crm-medewerker", "05-fez-analist", "06-smz-planner",
-    "07-proactief-dienstverlener", "08-researcher", "09-data-steward",
-    "10-data-engineer", "11-platform-admin", "12-smoketest-systeem",
+    "09-data-steward", "10-data-engineer", "11-platform-admin", "12-smoketest-systeem",
 ]
 
 
@@ -1100,7 +1014,7 @@ def render_handboek() -> str:
     """Bouw docs/handleidingen/00-handboek.md uit de losse rol-handleidingen.
 
     De preface (alles vóór de eerste `## Handleiding —`) is hand-geschreven en
-    wordt behouden; de 12 rol-secties worden uit de individuele guides
+    wordt behouden; de rol-secties worden uit de individuele guides
     geconcateneerd zodat het handboek niet kan driften. Per guide:
     - de H1 (`# Handleiding — X`) wordt gedemoveerd naar `## `;
     - de per-guide `--8<-- "_snippets/url-modes.md"`-include wordt verwijderd
@@ -1272,7 +1186,6 @@ def main() -> None:
         DOCS_DIR / "architectuur" / "naming.md": render_naming(),
         DOCS_DIR / "architectuur" / "referentie.md": render_referentie(),
         DOCS_DIR / "rollen" / "index.md": render_rollen_index(comps),
-        DOCS_DIR / "use-cases" / "index.md": render_use_cases_index(),
         DOCS_DIR / "adr" / "index.md": render_adr_index(),
         DOCS_DIR / "security.md": render_security(),
         DOCS_DIR / "handleidingen" / "00-handboek.md": render_handboek(),
