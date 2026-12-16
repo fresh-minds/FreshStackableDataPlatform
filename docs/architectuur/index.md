@@ -11,8 +11,8 @@ description: Overzicht van de UWV-platformarchitectuur — lagen, dataflow, cros
 Het platform is opgebouwd als een **keten van lagen** — data komt binnen
 (ingestie), wordt opgeslagen (lakehouse), bewerkt en gemodelleerd
 (transformatie) en uiteindelijk geconsumeerd in dashboards en data-producten.
-Daaroverheen liggen vijf cross-cutting lanen — **identity**, **discovery**,
-**pipeline-orkestratie**, **observability** en **agents** — die overal raken.
+Daaroverheen liggen vier cross-cutting lanen — **identity**, **discovery**,
+**pipeline-orkestratie** en **observability** — die overal raken.
 
 ## Dataflow (high-level)
 

@@ -397,7 +397,7 @@ def render_architectuur_index(stages: list[Stage], comps: list[Component]) -> st
 
     # Markdown lane-tabellen.
     lane_md: list[str] = []
-    laneorder = ["ingestion", "storage", "transformation", "consumption", "discovery", "pipeline", "observability", "identity", "agents"]
+    laneorder = ["ingestion", "storage", "transformation", "consumption", "discovery", "pipeline", "observability", "identity"]
     for s_id in laneorder:
         s = next((x for x in stages if x.id == s_id), None)
         if not s:
@@ -425,8 +425,8 @@ description: Overzicht van de UWV-platformarchitectuur — lagen, dataflow, cros
 Het platform is opgebouwd als een **keten van lagen** — data komt binnen
 (ingestie), wordt opgeslagen (lakehouse), bewerkt en gemodelleerd
 (transformatie) en uiteindelijk geconsumeerd in dashboards en data-producten.
-Daaroverheen liggen vijf cross-cutting lanen — **identity**, **discovery**,
-**pipeline-orkestratie**, **observability** en **agents** — die overal raken.
+Daaroverheen liggen vier cross-cutting lanen — **identity**, **discovery**,
+**pipeline-orkestratie** en **observability** — die overal raken.
 
 ## Dataflow (high-level)
 
@@ -473,7 +473,7 @@ def render_componenten(comps: list[Component], stages: list[Stage]) -> str:
     by_stage = {s.id: s for s in stages}
 
     sections: list[str] = []
-    stage_order = ["identity", "ingestion", "storage", "transformation", "consumption", "discovery", "pipeline", "observability", "agents"]
+    stage_order = ["identity", "ingestion", "storage", "transformation", "consumption", "discovery", "pipeline", "observability"]
     for stage_id in stage_order:
         stage = by_stage.get(stage_id)
         if not stage:
