@@ -26,12 +26,18 @@ spec:
   image:
     productVersion: "3.0.6"
   clusterConfig:
-    # 26.3: database/executor/listenerClass uit clusterConfig.
-    # Database-config zit in credentialsSecret (zie secret).
-    # Executor is nu top-level kubernetesExecutors block.
+    # 26.7: admin user in credentialsSecretName; the database is a typed
+    # connection whose Secret holds only username + password.
+    # Executor is the top-level kubernetesExecutors block.
     loadExamples: false
     exposeConfig: false
-    credentialsSecret: airflow-postgres-credentials
+    credentialsSecretName: airflow-postgres-credentials
+    metadataDatabase:
+      postgresql:
+        host: postgres-postgresql.uwv-data.svc.cluster.local
+        port: 5432
+        database: airflow
+        credentialsSecretName: airflow-metadata-db-credentials
     authentication:
       - authenticationClass: keycloak-uwv
         oidc:

@@ -113,7 +113,7 @@ make test           # smoke tests
 | Governance | **OpenMetadata** | Catalog, glossary, lineage, DQ |
 | Observability | **Vector → OpenSearch + Prometheus + OTEL** | Logs, metrics, traces |
 
-Alle componenten via **Stackable Data Platform 26.3** operators.
+Alle componenten via **Stackable Data Platform 26.7** operators.
 
 ## Bijdragen
 

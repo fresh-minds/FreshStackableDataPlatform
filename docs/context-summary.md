@@ -57,7 +57,7 @@ met striktere OPA-policies.
 
 **Inhoud.** Component-tot-component-mapping zonder overlap, geen gaten:
 
-- **Stackable Data Platform 26.3** (operators) levert: NiFi (ingestion), Kafka
+- **Stackable Data Platform 26.7** (operators) levert: NiFi (ingestion), Kafka
   (event backbone), Spark (batch + streaming), Hive Metastore (catalog
   backend), Trino (SQL engine), Airflow (orchestratie), Superset (BI), OPA
   (authorisatie), ZooKeeper, secret-/listener-/commons-operator.

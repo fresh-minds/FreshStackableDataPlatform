@@ -279,31 +279,52 @@ Statelos (geen PVC's, geen DB). Restore = `kubectl rollout restart`.
 
 ## 6. Upgrade-procedure
 
-### 6.1 Stackable-operators (26.3 → 27.x)
+### 6.1 Stackable-operators (26.3 → 26.7, done on the live ODAP cluster 2026-12-16)
 
-Volg de [Stackable release notes](https://docs.stackable.tech/home/stable/release_notes/)
-voor breaking changes per operator. Algemene flow:
+Read the release notes and the per-operator CHANGELOGs first. The operators (already in 26.3)
+maintain their own CRDs (`maintenance.customResourceDefinitions`),
+so a `helm upgrade` per operator also updates its CRD.
+
+What 26.7 changed for this platform:
+
+| Change | What to do |
+|---|---|
+| Typed database connections | AirflowCluster/SupersetCluster/HiveCluster get `clusterConfig.metadataDatabase.postgresql` (host, port, database, `credentialsSecretName` with `username` + `password`). Hive's `database` block is removed. |
+| Airflow `credentialsSecret` | renamed to `credentialsSecretName` (admin user only) |
+| Superset `SECRET_KEY` | the operator copies `connections.secretKey` from `credentialsSecret` into Secret `superset-secret-key` on the first reconcile. Keep the old key in place until then, or stored database passwords no longer decrypt. |
+| `SparkAppTemplate` CRD | becomes namespaced; delete `sparkapptemplates.spark.stackable.tech` before upgrading spark-k8s (no instances here) |
+| `configOverrides` | only known file names are accepted (ours already were) |
+| Chart `image.repository` | now the registry path (`oci.stackable.tech/sdp`); don't override it with a full image path |
+
+Procedure (one operator at a time, ~45 minutes in total):
 
 ```bash
-# 1. Bump versie in infrastructure/stackablectl/release.yaml
-sed -i 's/releaseVersion: "26\.3\.0"/releaseVersion: "27.0.0"/' \
-  infrastructure/stackablectl/release.yaml
-# en per operator-versie hetzelfde.
-
-# 2. Test in een k3d-mode:
-make clean && make deploy MODE=k3d
-
-# 3. Test smoke:
-make smoke
-
-# 4. Bump op cloud (eerst stackit, daarna aks):
-make deploy-platform MODE=stackit
-make smoke MODE=stackit
-
-# 5. Repo commit + tag:
-git commit -am "feat(stackable): upgrade to 27.0.0"
-git tag v0.7.0
+B=~/Documents/odap-backups/stackable-26.7-$(date +%Y%m%d)   # CRs, helm values, pg_dump of airflow/superset/hivemetastore
+kubectl -n uwv-platform apply -f <airflow|superset>-metadata-db-credentials Secrets   # see 01-secrets/dev-secrets.yaml
+kubectl delete crd sparkapptemplates.spark.stackable.tech
+for op in commons secret listener opa hive trino spark-k8s airflow superset; do
+  helm upgrade ${op}-operator oci://oci.stackable.tech/sdp-charts/${op}-operator \
+    --version 26.7.0 -n stackable-operators --wait   # listener: --set preset=stable-nodes
+  # hive/airflow/superset: right after their operator, merge-patch the CR to the
+  # new database format (a JSON patch "remove" of the old field is rejected)
+done
 ```
+
+Snags seen on the live cluster:
+- The Spark history server's StatefulSet changed an immutable field
+  (`Forbidden: updates to statefulset spec`). It is stateless (event logs
+  are in S3): `kubectl delete sts history-node-default`; the operator
+  recreates it.
+- The superset-operator rejected the old CR ("Missing field
+  metadataDatabase") just before the patch landed and did not retry:
+  `kubectl -n stackable-operators rollout restart deploy/superset-operator-deployment`.
+
+Checks afterwards: every cluster `Available=True`, all product images
+`*-stackable26.7.0`, `tests/smoke/0{1,2,6,8}*`, `10-om-access-bridge.sh`,
+`tests/integration/om-bridge-e2e.sh` and a DFU DAG run.
+
+26.7 → 26.11 needs Kubernetes ≥ 1.33 (this k3d cluster is 1.31, so a
+rebuild) and drops Spark 3; plan it separately.
 
 > **Belangrijk**: de Stackable-operator update produceert vaak rollende
 > restarts van Trino/Airflow/Hive. Plan een onderhoudsvenster.

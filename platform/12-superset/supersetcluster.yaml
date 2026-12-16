@@ -15,7 +15,16 @@ spec:
     productVersion: "4.1.4"
   clusterConfig:
     # 26.3: listenerClass + loadExamplesOnInit uit clusterConfig.
+    # Admin user. Until 26.3 it also held SECRET_KEY: the 26.7 operator copies
+    # connections.secretKey into Secret superset-secret-key, which it then owns.
     credentialsSecret: superset-postgres-credentials
+    # 26.7: typed connection; the Secret holds username + password.
+    metadataDatabase:
+      postgresql:
+        host: postgres-postgresql.uwv-data.svc.cluster.local
+        port: 5432
+        database: superset
+        credentialsSecretName: superset-metadata-db-credentials
     authentication:
       - authenticationClass: keycloak-uwv
         oidc:

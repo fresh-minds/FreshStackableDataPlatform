@@ -14,7 +14,7 @@
 #   5. MinIO (S3-compatible, single-node)
 #   6. Keycloak (OIDC IdP, met UWV-realm via ConfigMap-import)
 #   7. Prometheus stack (incl. Grafana)
-#   8. Stackable Data Platform 26.3 operators
+#   8. Stackable Data Platform 26.7 operators
 #
 # Idempotent: helm upgrade --install per chart; ConfigMaps en kubectl apply
 # zijn ook idempotent.
@@ -490,10 +490,10 @@ helm upgrade --install keycloak bitnami/keycloak \
 
 # 8. Stackable operators
 # Stackablectl 1.4+ heeft de `operator install --release-file` syntax laten
-# vallen; we gebruiken nu de built-in 26.3 release. Custom pinning kan later
+# vallen; we gebruiken nu de built-in 26.7 release. Custom pinning kan later
 # via 'release install <name> -r <file>' (zie release.yaml).
-log "Install Stackable operators (release 26.3)"
-stackablectl release install 26.3 --operator-namespace stackable-operators
+log "Install Stackable operators (release 26.7)"
+stackablectl release install 26.7 --operator-namespace stackable-operators
 
 log "Wachten tot Stackable operator-pods aanwezig zijn (stackablectl returns before pods are scheduled)"
 for i in {1..60}; do
