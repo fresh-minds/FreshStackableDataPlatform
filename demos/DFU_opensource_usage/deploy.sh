@@ -28,9 +28,13 @@ EOF
 
 echo "[1/6] ConfigMaps with job scripts and the semantic layer (Apache Ossie + OWL)"
 # The jobs ConfigMap also carries the ontology files: om_ontology.py publishes
-# them to OpenMetadata. Regenerate semantic/generated/ with semantic/export.py.
+# them to OpenMetadata, and docs_server.py serves them with the portal's
+# "Semantic layer" page (/dfu-semantic/). Regenerate semantic/generated/ with
+# semantic/export.py.
 SEM=(--from-file=semantic/generated/dfu.semantic_model.yaml --from-file=semantic/generated/dfu.ontology.ttl
-     --from-file=semantic/dfu.ontology.yaml --from-file=semantic/dfu.mapping.yaml)
+     --from-file=semantic/dfu.ontology.yaml --from-file=semantic/dfu.mapping.yaml
+     --from-file=semantic/generated/dfu.shapes.ttl --from-file=semantic/generated/dfu.obda
+     --from-file=semantic/generated/semantic-layer.html)
 kubectl -n "$NS" create configmap dfu-opensource-usage-jobs \
   --from-file=jobs/ "${SEM[@]}" --dry-run=client -o yaml \
   | kubectl label --local -f - app.kubernetes.io/part-of=dfu-opensource-usage -o yaml | kubectl apply -f -

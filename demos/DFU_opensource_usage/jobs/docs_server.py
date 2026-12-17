@@ -4,8 +4,12 @@
 GET /dfu-dbt-docs/            -> index.html (static dbt docs, lineage included)
 GET /dbt-docs.html            -> combined site: platform project + DFU (portal page)
 GET /dfu-dbt-docs/<artifact>  -> manifest.json / catalog.json / run_results.json
+GET /dfu-semantic/            -> semantic-layer.html (portal tile "Semantic layer")
+GET /dfu-semantic/<file>      -> the Ossie, OWL, SHACL and Ontop files it links to
+The semantic files come from the jobs ConfigMap mounted next to this script.
 """
 import os
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import boto3
@@ -17,6 +21,11 @@ s3 = boto3.client("s3", endpoint_url=os.environ["S3_ENDPOINT"],
                   verify=os.environ.get("CA_FILE", "/etc/platform-ca/ca.crt"))
 PREFIX = "dbt-docs/dfu_opensource_usage"
 ALLOWED = {"index.html", "manifest.json", "catalog.json", "run_results.json"}
+HERE = Path(__file__).resolve().parent
+SEMANTIC = {"semantic-layer.html": "text/html; charset=utf-8",
+            **{f: "text/plain; charset=utf-8" for f in (
+                "dfu.ontology.yaml", "dfu.mapping.yaml", "dfu.semantic_model.yaml",
+                "dfu.ontology.ttl", "dfu.shapes.ttl", "dfu.obda")}}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -24,6 +33,17 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0].rstrip("/")
         if path in ("/healthz",):
             return self._send(200, b"ok", "text/plain")
+        if path == "/dfu-semantic" and not self.path.split("?", 1)[0].endswith("/"):
+            # relative links on the page need the trailing slash
+            self.send_response(301)
+            self.send_header("Location", "/dfu-semantic/")
+            self.send_header("Content-Length", "0")
+            return self.end_headers()
+        if path.startswith("/dfu-semantic"):
+            name = path.removeprefix("/dfu-semantic").strip("/") or "semantic-layer.html"
+            if name not in SEMANTIC or not (HERE / name).is_file():
+                return self._send(404, b"not found", "text/plain")
+            return self._send(200, (HERE / name).read_bytes(), SEMANTIC[name])
         if path == "/dbt-docs.html":
             # Portal "Lineage + technical docs": platform project + DFU in one site.
             key = "dbt-docs/combined/index.html"

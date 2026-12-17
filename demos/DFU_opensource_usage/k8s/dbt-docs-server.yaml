@@ -75,6 +75,8 @@ spec:
 #                      combined platform + DFU dbt site (overrides the static
 #                      file baked into the portal image; longer path wins).
 #  * /dfu-dbt-docs/  — DFU-only docs on the public hostname.
+#  * /dfu-semantic/  — the semantic layer page (portal tile "Semantic layer",
+#                      embedded by the portal's /semantic-layer/ page).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -94,8 +96,10 @@ spec:
       http:
         paths:
           - {path: /dbt-docs.html, pathType: ImplementationSpecific, backend: {service: {name: dfu-dbt-docs, port: {number: 80}}}}
+          - {path: /dfu-semantic, pathType: Prefix, backend: {service: {name: dfu-dbt-docs, port: {number: 80}}}}
     - host: platform.eu-sovereigndataplatform.com
       http:
         paths:
           - {path: /dbt-docs.html, pathType: ImplementationSpecific, backend: {service: {name: dfu-dbt-docs, port: {number: 80}}}}
           - {path: /dfu-dbt-docs, pathType: Prefix, backend: {service: {name: dfu-dbt-docs, port: {number: 80}}}}
+          - {path: /dfu-semantic, pathType: Prefix, backend: {service: {name: dfu-dbt-docs, port: {number: 80}}}}

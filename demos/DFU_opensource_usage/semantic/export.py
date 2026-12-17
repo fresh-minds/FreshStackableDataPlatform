@@ -6,6 +6,7 @@
     dfu.ontology.yaml --ossie-owl---> generated/dfu.ontology.ttl   (OWL 2)
                       --ossie-shacl-> generated/dfu.shapes.ttl     (SHACL)
     dfu.mapping.yaml  --ossie_to_obda.py-> generated/dfu.obda      (Ontop: SPARQL over Trino)
+    all of the above  --render_page.py---> generated/semantic-layer.html (portal tile)
     every Ossie document (+ dfu.mapping.yaml) is checked with Ossie's validator.
 
 Ossie has no release on PyPI yet, so the tools come from git, pinned below.
@@ -141,6 +142,9 @@ def main() -> int:
         # Ontop mapping (virtual knowledge graph over Trino) from the Ossie mapping.
         write(out / "dfu.obda", run([sys.executable, str(HERE / "ossie_to_obda.py"),
                                      str(out / "dfu.semantic_model.yaml")], capture=True), "")
+        # The portal's "Semantic layer" page (served by jobs/docs_server.py at /dfu-semantic/).
+        write(out / "semantic-layer.html", run([sys.executable, str(HERE / "render_page.py"),
+                                                str(out / "dfu.semantic_model.yaml")], capture=True), "")
 
         # Validate with the spec's own validator (current spec, not the converters' copy).
         # The mapping resolves its references relative to itself, so validate a copy

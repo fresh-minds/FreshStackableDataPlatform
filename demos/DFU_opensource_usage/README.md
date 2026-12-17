@@ -67,7 +67,10 @@ The last DAG task (`jobs/om_ingest.py`, image `openmetadata/ingestion:2.1.2`) ru
 ontology of the domain (Economy, EuropeanCountry, EconomyQuarter, LicenseFamily, ProgrammingLanguage),
 they become OWL, SHACL and an Ontop mapping. Step 6 of the OpenMetadata task imports the ontology into
 OpenMetadata (`dfu_opensource_usage`, API only in open source) and binds its concepts to the marts' columns.
-nao reads the Ossie files as its business definitions.
+nao reads the Ossie files as its business definitions. The portal tile **Semantic layer**
+(https://platform.odap.local:8443/semantic-layer/) shows the concept graph, each concept's column bindings
+and the metrics with their formulas; `semantic/render_page.py` generates it and `jobs/docs_server.py` serves it
+at `/dfu-semantic/`, together with the Ossie, OWL, SHACL and Ontop files.
 
 **Access requests:** anyone can request read access to the data product at
 https://platform.odap.local:8443/access-request-api/. The members of `dfu_team` approve it in
@@ -105,7 +108,7 @@ schema (`_data_source = 'mock'` in bronze). Set `FORCE_MOCK=true` on the task to
 |---|---|
 | `airflow/DFU_opensource_usage.py` | The DAG. Uses KubernetesPodOperator steps; pods are named `dfu-oss-*` |
 | `jobs/ingest_innovation_graph.py` | Download → MinIO raw → Delta bronze → HMS registration via Trino |
-| `jobs/publish_dbt_docs.py`, `jobs/docs_server.py` | Publish dbt docs, artifacts and per-step `run_results`, and serve them |
+| `jobs/publish_dbt_docs.py`, `jobs/docs_server.py` | Publish dbt docs, artifacts and per-step `run_results`, and serve them; the server also serves the semantic layer page (`/dfu-semantic/`) |
 | `jobs/build_combined_docs.py` | Merges the platform's dbt manifest with the DFU project into the portal's `/dbt-docs.html` |
 | `jobs/publish_superset.py` | Builds datasets, 9 charts and the dashboard, then smoke-tests chart data |
 | `jobs/om_ingest.py` | OpenMetadata catalog, lineage, governance and profiling (see above) |

@@ -109,7 +109,9 @@ OpenMetadata 2.1.2, ARM64, Kubernetes) on the live cluster.
 - MetricFlow cannot query the metrics yet: `dbt-metricflow` needs dbt-core ≥ 1.11
   (we run 1.9). The time spine `metricflow_time_spine` (silver) is already built.
 - The open-source OpenMetadata UI does not show the ontology. Users see the
-  glossary; ontology content is visible through the API, the exports and nao.
+  glossary there; the ontology itself is shown by the portal tile *Semantic
+  layer* (`/semantic-layer/`), a page generated from the Ossie files
+  (`semantic/render_page.py`): concept graph, column bindings, metric formulas.
 
 ## Alternatives considered
 
@@ -139,3 +141,6 @@ OpenMetadata 2.1.2, ARM64, Kubernetes) on the live cluster.
   of the equivalent SQL; subclass reasoning (EuropeanCountry ⊑ Economy) works.
 - pySHACL: the 7,962 triples materialised through Ontop conform to the generated
   shapes; a negative count and a second quarter on one observation are reported.
+- Portal tile *Semantic layer* (portal image `public-20261217-semantic-layer`):
+  checked in a browser after a Keycloak login; without login `/dfu-semantic/`
+  redirects to the sign-in.

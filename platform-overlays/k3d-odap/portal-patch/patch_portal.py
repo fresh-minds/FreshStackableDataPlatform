@@ -2,8 +2,8 @@
 """Surgically adds nao, LiteLLM, and Langfuse embed pages, sidebar rail links,
 +New shortcut, and homepage tiles to the live ODAP Portal static bundle, and
 removes the Trino tile, the Multica/Nanitics pages, the business personas and
-Power BI, and points /access-request/ at the data-product request page of
-om-access-bridge."""
+Power BI, points /access-request/ at the data-product request page of
+om-access-bridge, and adds /semantic-layer/ (the DFU ontology and metrics page)."""
 
 import json
 import os
@@ -430,6 +430,52 @@ for path in ROOT.rglob("*.html"):
         menu_count += 1
 assert menu_count > 0, "+ New → Request access not found"
 print(f"Access requests: /access-request/ embeds {AR_URL}; homepage tile; + New on {menu_count} pages.")
+
+# 8. Semantic layer page (2026-12-17, FS ADR-0014). /semantic-layer/ embeds the
+#    page the DFU docs server renders from the Apache Ossie files
+#    (/dfu-semantic/, ingress dfu-dbt-docs-sso, same host and SSO session):
+#    concept graph, concepts with their column bindings, metrics with formulas.
+#    The open-source OpenMetadata UI has no ontology screens, so this is where
+#    people see the ontology. Homepage tile next to "Data access".
+SEM_URL = "/dfu-semantic/"
+(ICONS_DIR / "semantic-layer.svg").write_text(  # three linked nodes
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2" '
+    'stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="5" rx="1.5"/>'
+    '<rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="8.5" y="16" width="7" height="5" rx="1.5"/>'
+    '<path d="M6.5 8v3.5h11V8M12 11.5V16"/></svg>',
+    encoding="utf-8",
+)
+page = deactivate_superset((ROOT / "embed/superset/index.html").read_text(encoding="utf-8"))
+for old, new in [
+    ("https://superset.eu-sovereigndataplatform.com/", SEM_URL),
+    ("Apache Superset", "Semantic layer"),
+    ('"key":"embed:superset"', '"key":"embed:semantic-layer"'),
+    ('"service":"superset"', '"service":"semantic-layer"'),
+    ('"type":"dashboard"', '"type":"table"'),
+    ('"subtitle":"Dashboards and SQL Lab — primary UI for most end users."',
+     '"subtitle":"Ontology and metric definitions (Apache Ossie)"'),
+    ('"href":"/embed/superset/"', '"href":"/semantic-layer/"'),
+    ('class="embed-service-icon" src="/icons/brand/superset.svg"',
+     'class="embed-service-icon" src="/icons/brand/semantic-layer.svg"'),
+    ('<a class="rail-link" href="/embed/openmetadata/"', '<a class="rail-link rail-link--active" href="/embed/openmetadata/"'),
+]:
+    assert old in page, f"semantic-layer page: {old!r} not in the Superset template"
+    page = page.replace(old, new)
+page = page.replace("https://superset.eu-sovereigndataplatform.com", SEM_URL.rstrip("/"))
+(ROOT / "semantic-layer").mkdir(exist_ok=True)
+(ROOT / "semantic-layer/index.html").write_text(page, encoding="utf-8")
+
+SEM_TILE = (
+    ' <a class="v2-tile" href="/semantic-layer/" data-type="table" data-astro-cid-kv2muwof>'
+    ' <span class="v2-tile-brand" aria-hidden="true" data-astro-cid-kv2muwof><img src="/icons/brand/semantic-layer.svg" alt="" width="24" height="24" loading="lazy" data-astro-cid-kv2muwof></span>'
+    ' <span class="v2-tile-body" data-astro-cid-kv2muwof><span class="v2-tile-row" data-astro-cid-kv2muwof><span class="v2-tile-title" data-astro-cid-kv2muwof>Semantic layer</span></span>'
+    ' <span class="v2-tile-subtitle" data-astro-cid-kv2muwof>Ontology, metrics and their definitions</span>'
+    ' <span class="v2-tile-meta" data-astro-cid-kv2muwof><span class="v2-type-chip" data-type="table" data-astro-cid-kv2muwof>ontology</span></span></span></a>'
+)
+idx_txt = idx_path.read_text(encoding="utf-8")
+assert idx_txt.count(AR_TILE) == 1, "Data access tile not found once on the homepage"
+idx_path.write_text(idx_txt.replace(AR_TILE, AR_TILE + SEM_TILE), encoding="utf-8")
+print(f"Semantic layer: /semantic-layer/ embeds {SEM_URL}; homepage tile.")
 
 print(f"Removed business personas and Power BI ({pbi_count} pages had Power BI links).")
 

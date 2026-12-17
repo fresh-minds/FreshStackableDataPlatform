@@ -11,7 +11,8 @@ dfu.ontology.yaml                           Apache Ossie ontology (concepts)    
 dfu.mapping.yaml                            Ossie mapping: semantic model → ontology  ← edit
         ├─ ossie-converters/owl + owl_postprocess.py → generated/dfu.ontology.ttl (OWL 2) → OpenMetadata
         ├─ ossie-converters/shacl                    → generated/dfu.shapes.ttl  (SHACL)
-        └─ ossie_to_obda.py                          → generated/dfu.obda        (Ontop)
+        ├─ ossie_to_obda.py                          → generated/dfu.obda        (Ontop)
+        └─ render_page.py                            → generated/semantic-layer.html → portal tile
 ```
 
 ## Regenerate after an edit
@@ -31,6 +32,7 @@ three Ossie documents are checked with the spec's own validator.
 | Consumer | How |
 |---|---|
 | **OpenMetadata** | `jobs/om_ontology.py` (step 6 of the `openmetadata_catalog` task) imports the OWL into ontology `dfu_opensource_usage`, captures and activates a release when it changed, links concepts to the `OpenSourceEurope` glossary terms, and binds each concept to the tables and columns that `dfu.mapping.yaml` names. Idempotent. Open-source OpenMetadata has **no UI** for ontologies (Ontology Studio is Collate-only): use the API, e.g. `GET /api/v1/ontologies/name/dfu_opensource_usage`, `GET /api/v1/ontologyConcepts?ontology=dfu_opensource_usage`, `GET /api/v1/ontologyConcepts/{id}/bindings`, `POST /api/v1/ontologyConcepts/{id}/query` (generates SQL). |
+| **Portal** | Tile *Semantic layer* (`/semantic-layer/`) embeds `generated/semantic-layer.html` (made by `render_page.py`): concept graph, concepts with their meaning and column bindings, metrics with their SQL, value types, datasets, and links to these files. `jobs/docs_server.py` serves it at `/dfu-semantic/` behind the portal login (ingress `dfu-dbt-docs-sso`); the portal image is `platform-overlays/k3d-odap/portal-patch` step 8. |
 | **nao** | `deploy.sh` puts the semantic model and the ontology into ConfigMap `dfu-opensource-usage-semantic`; nao copies them to `/app/context/semantic/` at start (`RULES.md`, section *Business definitions*). |
 | **Ontop** (not deployed) | `generated/dfu.obda` + `generated/dfu.ontology.ttl` give a SPARQL endpoint over the gold/silver tables, see below. |
 | **SHACL** | `generated/dfu.shapes.ttl` checks RDF data against the ontology (pySHACL). |
