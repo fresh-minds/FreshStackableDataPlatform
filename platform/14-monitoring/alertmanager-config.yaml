@@ -8,6 +8,12 @@
 # in-cluster MailHog (zie mailhog.yaml); in AKS patcht
 # `platform-overlays/aks/14-monitoring/` smarthost + credentials naar de
 # echte UWV-SMTP-relay.
+#
+# Mail to a real mailbox: scripts/configure-alert-email.sh adds a second
+# AlertmanagerConfig (uwv-alert-email, live only: the address and relay
+# password stay out of git). Slack was removed on 2026-12-17: its webhook
+# was a placeholder, so every alert failed to send (and raised
+# AlertmanagerFailedToSendAlerts). Add it back with a real webhook.
 ---
 apiVersion: v1
 kind: Secret
@@ -18,8 +24,6 @@ metadata:
     uwv.nl/dev-only: "true"
 type: Opaque
 stringData:
-  # Slack — vervang door echte webhook-URL (productie via External Secrets).
-  slack_webhook: "https://hooks.slack.com/services/REPLACE/WITH/REAL"
   # PagerDuty — uitgeschakeld in dev (zie comment onderaan).
   pagerduty_routing_key: "REPLACE_WITH_PD_INTEGRATION_KEY"
   # SMTP — MailHog accepteert alles in dev. AKS-overlay patcht dit met
@@ -41,30 +45,12 @@ spec:
     groupWait: 30s
     groupInterval: 5m
     repeatInterval: 4h
-    routes:
-      # Critical alerts: email + Slack. PagerDuty is uitgeschakeld
-      # (schema-incompat in operator-CRD, zie onder).
-      - receiver: email-uwv-alerts
-        matchers:
-          - name: severity
-            value: critical
-        continue: true
-      - receiver: slack-uwv-warning
-        matchers:
-          - name: severity
-            value: critical
-        continue: false
-
-      # Warning alerts: email + Slack.
-      - receiver: email-uwv-alerts
-        matchers:
-          - name: severity
-            value: warning
-        continue: true
-      - receiver: slack-uwv-warning
-        matchers:
-          - name: severity
-            value: warning
+    # Critical and warning alerts by email. PagerDuty is uitgeschakeld
+    # (schema-incompat in operator-CRD, zie onder).
+    matchers:
+      - name: severity
+        value: critical|warning
+        matchType: "=~"
 
   receivers:
     - name: email-uwv-alerts
@@ -105,22 +91,6 @@ spec:
             </p>
             {{ end }}
             </body></html>
-
-    - name: slack-uwv-warning
-      slackConfigs:
-        - apiURL:
-            name: alertmanager-receivers
-            key: slack_webhook
-          channel: "#uwv-data-platform"
-          sendResolved: true
-          title: "{{ .Status | toUpper }} — {{ .CommonLabels.alertname }}"
-          text: |
-            {{ range .Alerts }}
-            *{{ .Annotations.summary }}*
-            {{ .Annotations.description }}
-            {{ if .Annotations.runbook_url }}<{{ .Annotations.runbook_url }}|Runbook>{{ end }}
-            *Severity*: {{ .Labels.severity }} · *Component*: {{ .Labels.component }}
-            {{ end }}
 
     # PagerDuty receiver uitgeschakeld voor lokale dev:
     # newer prometheus-operator AlertmanagerConfig schema vereist 'details'
