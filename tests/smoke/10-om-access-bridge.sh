@@ -8,6 +8,8 @@
 #   4. ConfigMap opa-access-grants exists and is picked up by the OPA bundle
 #   5. Keycloak client om-access-bridge exists
 set -euo pipefail
+# shellcheck source=_kube_run.sh
+source "$(dirname "$0")/_kube_run.sh"
 
 NS="${NS:-uwv-platform}"
 AUTH_NS="${AUTH_NS:-uwv-auth}"
@@ -31,7 +33,7 @@ pass "Deployment Ready"
 
 # --- 2. /health ----------------------------------------------------------
 log "/health endpoint"
-health=$(kubectl -n "$NS" run om-bridge-smoke-$RANDOM \
+health=$(smoke_kubectl_run -n "$NS" run om-bridge-smoke-$RANDOM \
   --image=curlimages/curl:8.10.1 --rm -i --restart=Never --quiet -- \
   curl -fsS --max-time 10 \
     "http://om-access-bridge.${NS}.svc.cluster.local/health" 2>/dev/null || echo "")
@@ -50,7 +52,7 @@ pass "/health = ok (realm=uwv), reconcile runs"
 
 # --- 3. POST zonder HMAC → 401 -------------------------------------------
 log "POST /webhooks/om zonder X-OM-Signature → 401 verwacht"
-code=$(kubectl -n "$NS" run om-bridge-smoke-$RANDOM \
+code=$(smoke_kubectl_run -n "$NS" run om-bridge-smoke-$RANDOM \
   --image=curlimages/curl:8.10.1 --rm -i --restart=Never --quiet -- \
   curl -s -o /dev/null -w '%{http_code}' --max-time 10 \
     -X POST "http://om-access-bridge.${NS}.svc.cluster.local/webhooks/om" \

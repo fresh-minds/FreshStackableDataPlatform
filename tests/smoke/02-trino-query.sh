@@ -10,6 +10,8 @@
 #   4. SHOW CATALOGS via static-auth user retourneert minimaal: bronze, silver, gold, sensitive
 #   5. SELECT 1 werkt
 set -euo pipefail
+# shellcheck source=_kube_run.sh
+source "$(dirname "$0")/_kube_run.sh"
 
 NS="${NS:-uwv-platform}"
 SMOKE_USER="${SMOKE_USER:-smoketest}"
@@ -47,7 +49,7 @@ pass "ConfigMap opa-trino-bundle correct gelabeld"
 
 # 3. OPA decision endpoint
 log "OPA decision endpoint /v1/data/trino/allow"
-opa_result=$(kubectl -n "$NS" run opa-smoke-$RANDOM \
+opa_result=$(smoke_kubectl_run -n "$NS" run opa-smoke-$RANDOM \
   --image=curlimages/curl:8.10.1 --rm -i --restart=Never --quiet -- \
   curl -fsS --max-time 10 \
     -H 'Content-Type: application/json' \
@@ -61,7 +63,7 @@ else
 fi
 
 # Anonymous user → moet deny krijgen
-opa_anon=$(kubectl -n "$NS" run opa-smoke-anon-$RANDOM \
+opa_anon=$(smoke_kubectl_run -n "$NS" run opa-smoke-anon-$RANDOM \
   --image=curlimages/curl:8.10.1 --rm -i --restart=Never --quiet -- \
   curl -fsS --max-time 10 \
     -H 'Content-Type: application/json' \

@@ -5,6 +5,8 @@
 #   - infrastructure/helm/opensearch + openmetadata Helm installed (uwv-meta ns)
 #   - platform/13-openmetadata-config applied → init-Job complete
 set -euo pipefail
+# shellcheck source=_kube_run.sh
+source "$(dirname "$0")/_kube_run.sh"
 
 NS="${NS:-uwv-meta}"
 
@@ -55,7 +57,7 @@ token=$(kubectl -n "$NS" get secret openmetadata-admin -o jsonpath='{.data.jwtTo
 # OM-image heeft geen 'curl'; query via tijdelijke curl-pod.
 om_curl() {
   local path="$1"
-  kubectl -n "$NS" run om-smoke-$RANDOM \
+  smoke_kubectl_run -n "$NS" run om-smoke-$RANDOM \
     --image=curlimages/curl:8.10.1 --rm -i --restart=Never --quiet -- \
     curl -fsS --max-time 30 \
       "http://openmetadata.uwv-meta.svc.cluster.local:8585${path}" \

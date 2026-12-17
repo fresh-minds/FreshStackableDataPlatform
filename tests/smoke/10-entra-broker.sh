@@ -14,6 +14,8 @@
 #
 # Skipt elegant als Keycloak nog niet gedeployd is.
 set -euo pipefail
+# shellcheck source=_kube_run.sh
+source "$(dirname "$0")/_kube_run.sh"
 
 pass() { printf '\033[1;32m  OK\033[0m  %s\n' "$*"; }
 fail() { printf '\033[1;31m  FAIL\033[0m %s\n' "$*" >&2; exit 1; }
@@ -32,7 +34,7 @@ fi
 
 # 1. OIDC-discovery
 log "OIDC-discovery realm 'uwv'"
-KC_RESP=$(kubectl -n "$KC_NS" run kc-discovery-$RANDOM \
+KC_RESP=$(smoke_kubectl_run -n "$KC_NS" run kc-discovery-$RANDOM \
             --image=curlimages/curl:8.10.1 --rm -i --restart=Never --quiet -- \
             curl -fsSL --max-time 10 \
               "http://keycloak.uwv-auth.svc.cluster.local/realms/uwv/.well-known/openid-configuration" \
@@ -85,7 +87,7 @@ pass "geen REPLACE_ME_* placeholders meer — Entra is volledig geconfigureerd"
 
 # 5. Loginpagina toont IdP-knop (alleen als config compleet is)
 log "Keycloak-loginpagina toont 'Entra ID'-knop voor client portal"
-LOGIN_HTML=$(kubectl -n "$KC_NS" run kc-login-$RANDOM \
+LOGIN_HTML=$(smoke_kubectl_run -n "$KC_NS" run kc-login-$RANDOM \
               --image=curlimages/curl:8.10.1 --rm -i --restart=Never --quiet -- \
               curl -fsSL --max-time 10 \
                 "http://keycloak.uwv-auth.svc.cluster.local/realms/uwv/protocol/openid-connect/auth?client_id=portal&response_type=code&scope=openid&redirect_uri=https://platform.uwv-platform.local/oauth2/callback" \

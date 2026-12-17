@@ -15,6 +15,8 @@
 #   5. Ingress platform.${PLATFORM_DOMAIN} exists with TLS-secret
 #   6. Keycloak realm 'uwv' knows a client with clientId=portal
 set -euo pipefail
+# shellcheck source=_kube_run.sh
+source "$(dirname "$0")/_kube_run.sh"
 
 pass() { printf '\033[1;32m  OK\033[0m  %s\n' "$*"; }
 fail() { printf '\033[1;31m  FAIL\033[0m %s\n' "$*" >&2; exit 1; }
@@ -112,7 +114,7 @@ fi
 
 # 6. Keycloak realm bevat client 'portal'
 log "Keycloak realm 'uwv' kent client 'portal'"
-KC_RESP=$(kubectl -n uwv-auth run kc-portal-check-$RANDOM \
+KC_RESP=$(smoke_kubectl_run -n uwv-auth run kc-portal-check-$RANDOM \
             --image=curlimages/curl:8.10.1 --rm -i --restart=Never --quiet -- \
             curl -fsSL --max-time 10 \
               "http://keycloak.uwv-auth.svc.cluster.local/realms/uwv/.well-known/openid-configuration" \

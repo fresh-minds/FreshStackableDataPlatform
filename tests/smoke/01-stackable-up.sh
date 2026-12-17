@@ -10,6 +10,8 @@
 #   6. Stackable operators Ready
 #   7. cert-manager ClusterIssuer Ready
 set -euo pipefail
+# shellcheck source=_kube_run.sh
+source "$(dirname "$0")/_kube_run.sh"
 
 log()  { printf '\033[1;34m  ==>\033[0m %s\n' "$*"; }
 pass() { printf '\033[1;32m  OK\033[0m  %s\n' "$*"; }
@@ -89,7 +91,7 @@ fi
 
 # 7. Keycloak OIDC discovery
 log "Keycloak OIDC discovery (in-cluster)"
-discovery=$(kubectl -n uwv-auth run kc-test-$RANDOM \
+discovery=$(smoke_kubectl_run -n uwv-auth run kc-test-$RANDOM \
   --image=curlimages/curl:8.10.1 --rm -i --restart=Never --quiet -- \
   curl -fsSL --max-time 10 \
     "http://keycloak.uwv-auth.svc.cluster.local/realms/uwv/.well-known/openid-configuration" \

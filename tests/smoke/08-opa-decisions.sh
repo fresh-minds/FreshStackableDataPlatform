@@ -12,6 +12,8 @@
 #
 # Vereist: fase 0+1+2+3+9 (OpaCluster + bundle uit fase 9 deployed).
 set -euo pipefail
+# shellcheck source=_kube_run.sh
+source "$(dirname "$0")/_kube_run.sh"
 
 NS="${NS:-uwv-platform}"
 
@@ -24,7 +26,7 @@ OPA_URL="http://uwv-opa-server.${NS}.svc.cluster.local:8081"
 curl_decide() {
   local path="$1"
   local body="$2"
-  kubectl -n "$NS" run opa-smoke-$RANDOM \
+  smoke_kubectl_run -n "$NS" run opa-smoke-$RANDOM \
     --image=curlimages/curl:8.10.1 --rm -i --restart=Never --quiet -- \
     curl -fsS --max-time 10 \
          -H 'Content-Type: application/json' \
