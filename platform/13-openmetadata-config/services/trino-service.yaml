@@ -12,11 +12,11 @@ source:
     config:
       type: Trino
       hostPort: uwv-trino-coordinator.uwv-platform.svc.cluster.local:8443
-      username: smoketest
-      # Stackable's Trino draait met `authentication: []` — geen password-
-      # authenticator. Auth komt via X-Trino-User header (impersonation),
-      # autorisatie via OPA. Daarom GEEN authType.password hier; de DBAPI
-      # gebruikt dan alleen de username-header.
+      # Trino authenticates every caller since 2026-12-17: OpenMetadata reads
+      # as the read-only service account `openmetadata` (OPA platform_reader).
+      username: openmetadata
+      authType:
+        password: ${TRINO_OM_PASSWORD}
       # `catalog:` bewust niet gezet — we willen alle medallion-zones zien;
       # de databaseFilterPattern hieronder beperkt het.
       verify: "False"

@@ -29,10 +29,12 @@ ctx = ssl.create_default_context()
 ctx.check_hostname = False
 ctx.verify_mode = ssl.CERT_NONE
 
-# Stackable TrinoCluster met `authentication: []` accepteert alleen
-# X-Trino-User; Basic auth zou 401 geven. Alleen sturen als password gezet.
+# Trino requires authentication: basic auth with TRINO_USER/TRINO_PASSWORD
+# (an empty password sends none, to test that Trino refuses that).
 headers = {
-    "X-Trino-User": USER,
+    # TRINO_AS_USER: ask to act as another user (impersonation); the smoke
+    # test expects Trino to refuse it.
+    "X-Trino-User": os.environ.get("TRINO_AS_USER") or USER,
     "Content-Type": "text/plain",
 }
 if PASSWORD:

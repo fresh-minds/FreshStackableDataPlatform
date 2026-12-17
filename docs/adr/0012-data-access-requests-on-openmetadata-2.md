@@ -70,11 +70,10 @@ in ADR-0008).
   resolution comments, is recorded in OpenMetadata.
 - Access follows the product: adding a table to a data product grants it to
   everyone holding the product, removing it revokes it.
-- **Trino identity is still self-declared.** Without Trino authentication
-  any client can claim any user name, so this enforces correctly only for
-  clients that pass the real user (Superset with impersonation, JupyterHub).
-  Trino authentication (OAuth2/JWT) is the follow-up that makes the grants
-  meaningful against a hostile client.
+- **Trino identity was self-declared** when this was decided. Since
+  [ADR-0013](0013-trino-authentication.md) (2026-12-17) Trino authenticates
+  every caller, so a grant applies to the proven user (notebooks query with
+  the user's Keycloak token).
 - OpenMetadata 2.1 needs OpenSearch ≥ 3.4. It gets its own release
   `opensearch-om` (OpenSearch 3.x); the logging OpenSearch stays on 2.x.
 - The bridge uses its own bot, `accessbridgebot`, with impersonation and a

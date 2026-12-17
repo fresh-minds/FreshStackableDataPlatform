@@ -109,10 +109,10 @@ bash tests/smoke/12-jupyter-up.sh
 - **OAuthenticator + TLS verify**: de Hub praat `http://` naar Keycloak via
   het in-cluster Service. Browser ziet de externe HTTPS-URL. Issuer-claim
   blijft de externe URL (Keycloak draait met `proxy: edge`).
-- **Trino-cluster heeft authentication: []**. Dat betekent dat ook
-  notebook-cellen Trino kunnen aanspreken zonder password — de
-  identiteit komt uit `X-Trino-User`, en OPA enforced de rest.
-  Productie-overlay moet authenticatie aanzetten.
+- **Trino authenticates every caller** (ADR-0013). Notebooks log in with
+  the user's Keycloak access token (`KEYCLOAK_ACCESS_TOKEN`, audience
+  `trino`, valid 8 hours); after that, restart the server from the Hub.
+  Claiming another user via `X-Trino-User` is denied.
 - **NetworkPolicy bewust uitgeschakeld op deze laag.** K3s's ingebouwde
   `kube-network-policies`-controller heeft cross-node visibility-gaps in
   deze k3d-topologie: de controller op de Hub-node kan niet altijd

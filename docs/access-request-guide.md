@@ -63,8 +63,9 @@ Technical details: [platform/18-om-access-bridge](../platform/18-om-access-bridg
 
 ## Known limits
 
-- Trino has no authentication yet: OPA trusts the user name the client
-  sends. Grants are therefore enforced for tools that pass your real user
-  (Superset, JupyterHub), not against a client that claims another name.
+- Grants apply where you query as yourself: in JupyterHub notebooks, which
+  log into Trino with your Keycloak token ([ADR-0013](adr/0013-trino-authentication.md)).
+  Superset dashboards read as one service account, so a grant does not
+  change what a dashboard shows.
 - OpenMetadata's own "Request access" button exists only in the commercial
   edition (Collate); in this platform you request through the page above.

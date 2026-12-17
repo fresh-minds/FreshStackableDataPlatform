@@ -66,6 +66,17 @@ user_roles := ["platform_reader"] if {
 	count(object.get(input.context.identity, "groups", [])) == 0
 }
 
+# Read-only service identities: Superset (dashboards, SQL Lab) and the
+# OpenMetadata catalog ingestion. Since 2026-12-17 Trino authenticates every
+# caller (password for service accounts, Keycloak JWT for people), so these
+# names can no longer be claimed by anyone else.
+read_only_service_accounts := {"superset", "openmetadata"}
+
+user_roles := ["platform_reader"] if {
+	input.context.identity.user in read_only_service_accounts
+	count(object.get(input.context.identity, "groups", [])) == 0
+}
+
 default user_roles := []
 
 # Purpose komt via Trino's `extraCredentials` (HTTP-header X-Trino-Extra-Credential).
@@ -110,7 +121,10 @@ is_meta_op if input.action.operation == "ExecuteQuery"
 
 is_meta_op if input.action.operation == "AccessCatalog"
 
-is_meta_op if input.action.operation == "ImpersonateUser"
+# ImpersonateUser is NOT a meta-op: with authentication on, it would let any
+# authenticated caller act as any other user (X-Trino-User). Nothing in the
+# platform impersonates, so it falls through to default deny. A service that
+# needs it (e.g. Superset with per-user impersonation) gets an explicit rule.
 
 is_meta_op if input.action.operation == "ReadSystemInformation"
 
@@ -188,4 +202,17 @@ batch contains i if {
 
 	# Vrijgevig op meta-list-ops; per-resource policies vangen het later af.
 	is_read_op
+}
+
+# --- batch: FilterColumns (fix, added by DFU_opensource_usage demo) -------
+# Trino's batched FilterColumns sends ONE filterResource whose table carries a
+# `columns` array and expects the indices INTO THAT ARRAY back. The generic
+# batch rule above returns filterResource indices (only 0), so every table
+# exposed just its first column through SHOW COLUMNS / information_schema /
+# JDBC metadata (Superset, OpenMetadata, dbt catalog). Column masks and
+# SELECT authorisation still apply when data is actually read.
+batch contains i if {
+	authenticated
+	input.action.operation == "FilterColumns"
+	some i, _ in input.action.filterResources[0].table.columns
 }

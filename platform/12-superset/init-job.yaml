@@ -40,7 +40,7 @@ data:
     # dezelfde-naam service (collision met onze env-var); ignore en hardcode.
     TRINO_PORT = "8443"
     TRINO_PROTOCOL = "https"
-    TRINO_USER = os.environ.get("TRINO_USER", "smoketest")
+    TRINO_USER = os.environ.get("TRINO_USER", "superset")
     TRINO_PASSWORD = os.environ["TRINO_PASSWORD"]
     # Cert-bundle voor self-signed Trino TLS — niet nodig met verify=False
     # in requests-call hieronder, maar urllib3-warning suppressen kan helpen.
@@ -96,13 +96,16 @@ data:
         Idempotent op `database_name`. Per catalog 1 connection is de
         Superset-conventie (Superset's `database` = Trino-catalog).
         """
-        # SQLAlchemy URI — Trino zonder password (smoketest via X-Trino-User).
-        # Trino's password-authenticator weigert basic-auth bij niet-direct-TLS,
-        # `method=none` werkt wel (dezelfde aanpak als dbt-trino profiles.yml).
+        # SQLAlchemy URI with the read-only service account `superset`:
+        # Trino authenticates every caller since 2026-12-17 (password over
+        # TLS); OPA gives `superset` the platform_reader role. Superset
+        # stores the password encrypted with its SECRET_KEY.
         # Cert-validation: REQUESTS_CA_BUNDLE wijst naar /etc/uwv-ca/ca.crt
         # die zowel de uwv-platform-issuer als de Stackable secret-operator-CA
         # bevat (zie scripts/bootstrap.sh sectie 8). Geen verify=False nodig.
-        uri = f"trino://{TRINO_USER}@{TRINO_HOST}:8443/{catalog}"
+        from urllib.parse import quote  # noqa: PLC0415
+        uri = (f"trino://{TRINO_USER}:{quote(TRINO_PASSWORD, safe='')}"
+               f"@{TRINO_HOST}:8443/{catalog}")
         body = {
             "database_name": name,
             "sqlalchemy_uri": uri,
@@ -122,7 +125,10 @@ data:
         result = r.json()
         if result.get("count", 0) > 0:
             db_id = result["result"][0]["id"]
-            log(f"Database '{name}' bestaat al (id={db_id}); skip create.")
+            # Update the URI so a changed account or password takes effect.
+            r = s.put(urljoin(SUPERSET_URL, f"/api/v1/database/{db_id}"),
+                      json={"sqlalchemy_uri": uri}, timeout=30)
+            log(f"Database '{name}' bestaat al (id={db_id}); URI bijgewerkt ({r.status_code}).")
             return db_id
 
         r = s.post(urljoin(SUPERSET_URL, "/api/v1/database/"), json=body, timeout=30)
@@ -183,6 +189,7 @@ data:
             rq = requests.post(trino_url, data=sql,
                                headers={"X-Trino-User": TRINO_USER,
                                         "Content-Type": "text/plain"},
+                               auth=(TRINO_USER, TRINO_PASSWORD),
                                verify=False, timeout=30)
         except requests.RequestException as exc:
             log(f"  ! Trino REST {schema}.{table}: {exc}")
@@ -196,6 +203,7 @@ data:
         while j.get("nextUri"):
             jr = requests.get(j["nextUri"],
                               headers={"X-Trino-User": TRINO_USER},
+                              auth=(TRINO_USER, TRINO_PASSWORD),
                               verify=False, timeout=30)
             j = jr.json()
             if not cols_meta and j.get("columns"):
@@ -502,12 +510,12 @@ spec:
             - name: TRINO_HOST
               value: "uwv-trino-coordinator.uwv-platform.svc.cluster.local"
             - name: TRINO_USER
-              value: "smoketest"
+              value: "superset"
             - name: TRINO_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: trino-static-users
-                  key: smoketest
+                  key: superset
             # Postgres-fallback voor dataset-kolommen (zie sync_columns_postgres()).
             - name: SUPERSET_DB_URI
               valueFrom:

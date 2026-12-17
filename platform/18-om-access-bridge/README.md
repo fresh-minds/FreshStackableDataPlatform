@@ -132,8 +132,9 @@ E2E_DATA_PRODUCT=<fqn> bash tests/integration/om-bridge-e2e.sh   # full cycle, ~
 
 ## Limits
 
-- **Trino identity is self-declared**: Trino has no authentication, so the
-  grant only means something for clients that pass the real user name.
+- Grants apply where people query as themselves: notebooks, which log into
+  Trino with the user's Keycloak token (ADR-0013). Superset reads as one
+  service account, so a grant does not change a dashboard.
 - OPA applies a change a few seconds after OpenMetadata shows it (bundle
   polling).
 - The request page covers data products; the API also accepts single Trino

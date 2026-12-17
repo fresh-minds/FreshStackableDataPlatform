@@ -1,7 +1,16 @@
-# Static-user AuthenticationClass voor smoke-tests en break-glass.
+# Password accounts for services (Stackable static provider).
 #
-# Naast de OIDC-flow (keycloak-uwv) ondersteunen we één static user voor
-# smoke-tests en geautomatiseerde queries. Productie zou ALLEEN OIDC hebben.
+# Trino authenticates every caller (ADR-0013): services with these
+# passwords, people (notebooks) with a Keycloak JWT (see trinocluster.yaml).
+# One account per client, so each can be revoked on its own; OPA maps them
+# to roles (opa-policies-src/trino/trino-base.rego):
+#   smoketest     smoke tests + Airflow/dbt (writes bronze/silver/gold)
+#   superset      Superset connections         (platform_reader, read-only)
+#   openmetadata  OpenMetadata catalog ingest  (platform_reader, read-only)
+#   nao-agent     nao analytics agent          (nao_agent, read-only)
+#
+# The values below are dev defaults and PUBLIC (this repo is public):
+# replace them on any cluster others can reach.
 #
 # Stackable's static-provider verwacht een Secret met username -> password.
 ---
@@ -26,3 +35,6 @@ metadata:
 type: Opaque
 stringData:
   smoketest: "uwv-dev-only-CHANGE-ME-Smoke2026"
+  superset: "uwv-dev-only-CHANGE-ME-Superset2026"
+  openmetadata: "uwv-dev-only-CHANGE-ME-Om2026"
+  nao-agent: "uwv-dev-only-CHANGE-ME-Nao2026"

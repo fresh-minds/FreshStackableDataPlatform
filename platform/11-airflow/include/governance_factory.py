@@ -60,8 +60,8 @@ def _om_env_vars() -> list[V1EnvVar]:
     return [
         # OM API sink — JWT van de ingestion-bot of een andere admin-bot.
         secret_env("OM_JWT_TOKEN", "openmetadata-admin", "jwtToken"),
-        # Trino source — `smoketest` is de technische bot-user (zie OPA-rules).
-        secret_env("TRINO_PASSWORD", "trino-static-users", "smoketest"),
+        # Trino source — read-only service account `openmetadata`.
+        secret_env("TRINO_OM_PASSWORD", "trino-static-users", "openmetadata"),
         # MinIO source — voor dbt-manifest read.
         secret_env("MINIO_SECRET_KEY", "minio-s3-credentials", "secretKey"),
         # Airflow + Superset metadata-DBs.

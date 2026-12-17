@@ -540,7 +540,8 @@
         "https://jupyter.uwv-platform.local"
       ],
       "attributes": {
-        "post.logout.redirect.uris": "https://platform.uwv-platform.local:8443/jupyter/*##https://platform.eu-sovereigndataplatform.com/jupyter/*##https://platform.freshstackable.com/jupyter/*##https://jupyter.uwv-platform.local:8443/*##https://jupyter.uwv-platform.local/*"
+        "post.logout.redirect.uris": "https://platform.uwv-platform.local:8443/jupyter/*##https://platform.eu-sovereigndataplatform.com/jupyter/*##https://platform.freshstackable.com/jupyter/*##https://jupyter.uwv-platform.local:8443/*##https://jupyter.uwv-platform.local/*",
+        "access.token.lifespan": "28800"
       },
       "defaultClientScopes": [
         "web-origins",
@@ -548,7 +549,21 @@
         "roles",
         "email"
       ],
-      "fullScopeAllowed": true
+      "fullScopeAllowed": true,
+      "protocolMappers": [
+        {
+          "name": "trino-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "trino",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     },
     {
       "clientId": "nao",
