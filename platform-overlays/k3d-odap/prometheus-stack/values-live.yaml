@@ -1,0 +1,21 @@
+# Live-cluster values for the kube-prometheus-stack release "prometheus"
+# (odap-monitoring), on top of ODAP infrastructure/helm/prometheus-stack.
+#
+#   helm -n odap-monitoring upgrade prometheus prometheus-community/kube-prometheus-stack \
+#     --version 65.5.1 --reuse-values -f platform-overlays/k3d-odap/prometheus-stack/values-live.yaml
+#
+# Grafana's Keycloak login and root URL use the public domain. Until
+# 2026-12-17 these were a `kubectl patch` on ConfigMap prometheus-grafana,
+# which made every helm upgrade fail with a server-side-apply conflict.
+grafana:
+  grafana.ini:
+    server:
+      root_url: https://platform.eu-sovereigndataplatform.com/grafana/
+    auth.generic_oauth:
+      auth_url: https://keycloak.eu-sovereigndataplatform.com/realms/odap/protocol/openid-connect/auth
+      token_url: https://keycloak.eu-sovereigndataplatform.com/realms/odap/protocol/openid-connect/token
+      api_url: https://keycloak.eu-sovereigndataplatform.com/realms/odap/protocol/openid-connect/userinfo
+  # Grafana serves from the /grafana sub path; /metrics redirects to the
+  # public URL, which Prometheus cannot verify (target was down).
+  serviceMonitor:
+    path: /grafana/metrics
