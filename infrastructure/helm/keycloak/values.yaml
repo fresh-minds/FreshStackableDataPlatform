@@ -142,6 +142,18 @@ service:
 # Prometheus-metrics aan: Quarkus-based Keycloak exposeert /metrics op de
 # HTTP-poort en de Bitnami-chart maakt automatisch een ServiceMonitor aan
 # (job=keycloak) die de portal-status-dot voedt.
+# The chart's NetworkPolicy admits only 7800/8080; Prometheus scrapes the
+# management port 9000 (see metrics below), so allow it from monitoring.
+networkPolicy:
+  extraIngress:
+    - ports:
+        - port: 9000
+          protocol: TCP
+      from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: uwv-monitoring
+
 metrics:
   enabled: true
   # Keycloak 25 serves /metrics on its management port 9000, not on the
