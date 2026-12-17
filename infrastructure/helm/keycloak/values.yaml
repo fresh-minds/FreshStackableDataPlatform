@@ -144,5 +144,18 @@ service:
 # (job=keycloak) die de portal-status-dot voedt.
 metrics:
   enabled: true
+  # Keycloak 25 serves /metrics on its management port 9000, not on the
+  # HTTP port the chart assumes (8080 answered 404, so the target was down
+  # and two endpoints with one instance label raised
+  # PrometheusDuplicateTimestamps).
+  service:
+    extraPorts:
+      - name: metrics
+        port: 9000
+        targetPort: 9000
+        protocol: TCP
   serviceMonitor:
     enabled: true
+    port: metrics
+    endpoints:
+      - path: /metrics
