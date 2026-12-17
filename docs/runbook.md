@@ -323,8 +323,60 @@ Checks afterwards: every cluster `Available=True`, all product images
 `*-stackable26.7.0`, `tests/smoke/0{1,2,6,8}*`, `10-om-access-bridge.sh`,
 `tests/integration/om-bridge-e2e.sh` and a DFU DAG run.
 
-26.7 → 26.11 needs Kubernetes ≥ 1.33 (this k3d cluster is 1.31, so a
-rebuild) and drops Spark 3; plan it separately.
+### 6.1a Kubernetes in place: k3s 1.31 → 1.36 (done on the live ODAP cluster 2026-12-17)
+
+SDP 26.11 needs Kubernetes 1.33–1.37; 26.7 supports 1.31–1.36. So: first
+Kubernetes to 1.36 under 26.7, then the operators. No rebuild is needed:
+each k3d node is a container whose state lives in Docker volumes
+(`/var/lib/rancher/k3s`, `/var/lib/kubelet`, PVs in `uwv-platform-data`),
+and k3s itself is in the image's `/bin`.
+
+Kubernetes allows one minor version per step (1.32, 1.33, 1.34, 1.35, 1.36).
+Per step, with `rancher/k3s:<version>` pulled:
+
+```bash
+P=k3d-uwv-platform
+docker stop -t 60 $P-agent-0 $P-agent-1 && docker stop -t 60 $P-server-0
+tmp=$(docker create rancher/k3s:v1.36.7-k3s1)
+for n in server-0 agent-0 agent-1; do docker cp $tmp:/bin - | docker cp - $P-$n:/; done
+docker rm -v $tmp
+docker start $P-server-0     # wait for `kubectl get --raw /readyz`
+docker start $P-agent-0 $P-agent-1
+```
+
+Snags seen:
+- Do not use `k3d cluster stop/start` for this: `start` reads each node's
+  whole Docker log and hung ~20 minutes. The serverlb container stays up.
+- Agents started before the server's API answers give up, and k3d's
+  entrypoint never restarts k3s: `docker restart` the agent. The first start
+  on a new version can take ~5 minutes (database migration).
+- Docker hands out node IPs again on every start; start the nodes in the
+  same order (server, agent-0, agent-1) so they keep their IPs. An agent
+  that comes up with a changed IP can fail with "failed to find interface
+  with specified node ip": restart it.
+- containerd goes from 1.7 to 2.x on the way; imported images survive.
+- kubectl 1.36 prints the output of a short-lived `kubectl run --rm -i`
+  pod twice; the smoke tests use `tests/smoke/_kube_run.sh` instead.
+
+Backup first: stop the cluster and tar every node volume (the copy took
+~15 minutes for ~230 GB). Rollback = the old `/bin` from the old image plus
+the volumes.
+
+### 6.1b Stackable-operators 26.7 → 26.11 (done on the live ODAP cluster 2026-12-17)
+
+| Change | What to do |
+|---|---|
+| Product pods run with `runAsNonRoot: true` | Containers we add via `podOverrides` whose image runs as root fail with CreateContainerConfigError. Airflow's `cosmos-init` (python) and `manifest-decompress` (busybox) init containers now set `runAsUser: 1000` (plus `HOME=/tmp`, `PIP_NO_CACHE_DIR=1` for pip). |
+| OPA 1.12.3, Spark 3.5.8 removed | OPA → 1.20.2 (all policy tests pass), Spark history server → 4.1.3. Trino 477, Airflow 3.0.6, Superset 4.1.4 and Hive 3.1.3 still have 26.11 images. |
+| Spark history server StatefulSet | After the operator upgrade: `kubectl delete sts history-node-default --cascade=orphan`. It has no `reconciliationPaused`. |
+| SupersetCluster pause flag | lives at `spec.clusterConfig.clusterOperation`, not `spec.clusterOperation` |
+| TrinoCatalog `v1alpha2` | converted automatically by the operator's webhook (our catalogs are Delta Lake, unaffected) |
+| `envOverrides` now replace the operator's value | ours already matched what the pods got |
+
+Procedure: pause every stacklet (`reconciliationPaused: true`), `helm upgrade`
+the operators in the 6.1 order with `--version 26.11.0`, bump OPA/Spark, then
+resume one stacklet at a time (OPA, Hive, Trino, Airflow, Superset) and wait
+for `Available=True`.
 
 > **Belangrijk**: de Stackable-operator update produceert vaak rollende
 > restarts van Trino/Airflow/Hive. Plan een onderhoudsvenster.

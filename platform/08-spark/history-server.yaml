@@ -19,7 +19,7 @@ metadata:
     uwv.nl/component: spark-history
 spec:
   image:
-    productVersion: "3.5.8"
+    productVersion: "4.1.3"
   logFileDirectory:
     s3:
       prefix: spark-events/
