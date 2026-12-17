@@ -26,6 +26,8 @@ services is off.
                (schemas, containers, pipeline, dashboard, charts, datasets), and the
                data product's assets (gold marts, dashboard, pipeline) via the bulk API
  5. profile    trino Profiler on the DFU schemas (row counts, nulls, distinct, min/max…)
+ 6. ontology   the DFU ontology (Apache Ossie -> OWL) with its concepts bound to the
+               marts: om_ontology.py (best effort)
 """
 from __future__ import annotations
 
@@ -35,6 +37,7 @@ import subprocess
 import sys
 import time
 import traceback
+from pathlib import Path
 from urllib.parse import quote
 
 import requests
@@ -572,6 +575,8 @@ def summary() -> None:
     log(f"  data product {OM_UI}/dataProduct/{DATA_PRODUCT}")
     log(f"  domain       {OM_UI}/domain/{DOMAIN}")
     log(f"  glossary     {OM_UI}/glossary/{GLOSSARY}")
+    # Open-source OpenMetadata 2.1 has no ontology screens (Ontology Studio is Collate-only).
+    log(f"  ontology     API only: {OM_UI}/api/v1/ontologies/name/dfu_opensource_usage")
     log(f"  pipeline     {OM_UI}/pipeline/{PIPELINE_FQN}")
     if "dashboard" in REFS:
         log(f"  dashboard    {OM_UI}/dashboard/{REFS['dashboard']['fqn']}")
@@ -598,6 +603,13 @@ def main() -> int:
         traceback.print_exc()
         RESULTS["lineage_and_governance"] = (False, True)
     profile()
+    try:  # 6. ontology (files shipped next to this script by deploy.sh)
+        import om_ontology
+        om_ontology.publish(om_ontology.OM(OM_URL, TOKEN), Path(__file__).resolve().parent)
+        RESULTS["ontology"] = (True, False)
+    except Exception:  # noqa: BLE001 — best effort: the catalog itself is done
+        traceback.print_exc()
+        RESULTS["ontology"] = (False, False)
     summary()
     return 1 if any(required and not ok for ok, required in RESULTS.values()) else 0
 

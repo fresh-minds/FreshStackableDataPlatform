@@ -59,6 +59,15 @@ The last DAG task (`jobs/om_ingest.py`, image `openmetadata/ingestion:2.1.2`) ru
    This step also adds the 6 gold marts, the dashboard and the pipeline to the data product, using
    the bulk-assets API.
 5. **Profiler** on the DFU tables.
+6. **Ontology**: the DFU ontology (Apache Ossie → OWL) is imported and released, and its concepts are
+   bound to the gold marts (`jobs/om_ontology.py`, best effort; see `semantic/README.md`).
+
+**Semantic layer and ontology** (ADR-0014, `semantic/README.md`): the metrics are defined once in dbt
+(`dbt/models/semantic/`) and exported as an **Apache Ossie** semantic model. Together with the Ossie
+ontology of the domain (Economy, EuropeanCountry, EconomyQuarter, LicenseFamily, ProgrammingLanguage),
+they become OWL, SHACL and an Ontop mapping. Step 6 of the OpenMetadata task imports the ontology into
+OpenMetadata (`dfu_opensource_usage`, API only in open source) and binds its concepts to the marts' columns.
+nao reads the Ossie files as its business definitions.
 
 **Access requests:** anyone can request read access to the data product at
 https://platform.odap.local:8443/access-request-api/. The members of `dfu_team` approve it in

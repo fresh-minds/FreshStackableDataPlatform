@@ -16,6 +16,13 @@ Two Trino databases are configured — **always specify `database_id`** when cal
 2. **`database_id: "trino-silver"`** (Trino `silver` catalog):
    - Schema `dfu_opensource_usage_silver`: `dfu_european_countries`, `int_country_quarter_activity`, `stg_github_*`.
 
+## Business definitions (semantic layer)
+If `/app/context/semantic/` exists, read it **before computing any metric** on the DFU data:
+- `dfu.semantic_model.yaml` (Apache Ossie): datasets, joins (`relationships`) and **metric definitions** (`metrics[].expression.sql`). Use these formulas instead of inventing your own, and follow every `ai_context`.
+- `dfu.ontology.yaml` (Apache Ossie ontology): the business concepts (Economy, EuropeanCountry, EconomyQuarter, LicenseFamily, ProgrammingLanguage) and how they relate; the `verbalizes` lines say in words what each relationship means.
+- Counts (developers, repositories, organizations, pushers) are **quarterly snapshots**: group or filter by `quarter_start_date`, never sum them across quarters. Only `git_pushes` may be summed over time. `EU` is the EU27 aggregate, not a country.
+- Name the metric you used (e.g. "metric `developers_per_1000_inhabitants`") in your answer.
+
 ## Tool Calling Rules for `execute_sql` (CRITICAL)
 - When running a new SQL query with `execute_sql`, pass **ONLY**:
   - `database_id`: `"trino-gold"` (or `"trino-silver"`)

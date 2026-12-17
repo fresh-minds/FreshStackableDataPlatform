@@ -1,0 +1,215 @@
+# Apache Ossie ontology (spec 0.3.0.dev0) of the DFU_opensource_usage demo: the
+# business concepts behind the gold marts, independent of tables. Mapped onto the
+# dbt semantic model by dfu.mapping.yaml; turned into OWL and SHACL by export.py.
+# Quarterly figures are observation entities (one per subject and quarter) with
+# binary relationships, the W3C RDF Data Cube pattern, so that they survive the
+# OWL/SHACL export (the converters drop relationships with more than one role).
+# `annotations` link each concept to its OpenMetadata glossary term and to
+# public vocabularies (schema.org, SPDX); Ossie itself does not interpret them.
+version: "0.3.0.dev0"
+name: dfu_opensource_usage
+description: >
+  Open-source participation on GitHub by European economies per quarter: developers,
+  repositories, organisations, pushes, and the licenses and languages EU27 developers use.
+  Source: GitHub Innovation Graph (CC0-1.0).
+ai_context: >
+  Counts are quarterly snapshots of accounts active in that quarter: compare quarters,
+  never add them up across quarters (git pushes are the exception). "EU" is the EU27
+  aggregate, not a country. Population is the 1 January 2024 figure for every quarter.
+prefixes:
+  schema: "https://schema.org/"
+  spdx: "http://spdx.org/rdf/terms#"
+  om: "https://open-metadata.org/ontology/"
+  skos: "http://www.w3.org/2004/02/skos/core#"
+  qb: "http://purl.org/linked-data/cube#"
+
+concepts:
+
+  # ---- Value types -----------------------------------------------------------
+
+  - name: EconomyCode
+    type: ValueType
+    description: "ISO 3166-1 alpha-2 code of an economy; EU stands for the EU27 aggregate."
+    extends: [ String ]
+
+  - name: EconomyName
+    type: ValueType
+    extends: [ String ]
+
+  - name: Region
+    type: ValueType
+    description: "UN geoscheme sub-region of a European country."
+    extends: [ String ]
+    requires:
+      - "Region == 'Northern Europe' OR Region == 'Western Europe' OR Region == 'Southern Europe' OR Region == 'Eastern Europe'"
+
+  - name: Quarter
+    type: ValueType
+    description: "A calendar quarter, given by its first day (2024-07-01 is 2024-Q3)."
+    extends: [ Date ]
+
+  - name: Count
+    type: ValueType
+    description: "A non-negative number of accounts, repositories, organisations or pushes."
+    extends: [ Integer ]
+    requires:
+      - "Count >= 0"
+
+  - name: Population
+    type: ValueType
+    description: "Inhabitants on 1 January 2024 (Eurostat demo_pjan)."
+    extends: [ Integer ]
+
+  - name: LicenseFamilyName
+    type: ValueType
+    extends: [ String ]
+    requires:
+      - "LicenseFamilyName == 'Permissive' OR LicenseFamilyName == 'Copyleft' OR LicenseFamilyName == 'Other' OR LicenseFamilyName == 'Unspecified'"
+
+  - name: LanguageName
+    type: ValueType
+    extends: [ String ]
+
+  # ---- Entity types ----------------------------------------------------------
+
+  - name: Economy
+    type: EntityType
+    description: >
+      A country, territory or aggregate (EU27) for which the GitHub Innovation Graph
+      publishes statistics.
+    identify_by: [ code ]
+    annotations:
+      om:glossaryTerm: "OpenSourceEurope.Economy"
+      skos:closeMatch: "https://schema.org/Country"
+    relationships:
+      - name: code
+        roles: [ concept: EconomyCode ]
+        multiplicity: OneToOne
+        verbalizes: [ "{Economy} is identified by {EconomyCode}" ]
+      - name: name
+        roles: [ concept: EconomyName ]
+        multiplicity: ManyToOne
+        verbalizes: [ "{Economy} is named {EconomyName}" ]
+
+  - name: EuropeanCountry
+    type: EntityType
+    description: "A European country in scope: the EU27, the EFTA states and the United Kingdom."
+    extends: [ Economy ]
+    annotations:
+      skos:broadMatch: "https://schema.org/Country"
+    relationships:
+      - name: eu_member
+        description: "The country is one of the 27 EU member states."
+        verbalizes: [ "{EuropeanCountry} is an EU member state" ]
+        annotations:
+          om:glossaryTerm: "OpenSourceEurope.EU27"
+      - name: region
+        roles: [ concept: Region ]
+        multiplicity: ManyToOne
+        verbalizes: [ "{EuropeanCountry} lies in {Region}" ]
+      - name: population
+        roles: [ concept: Population ]
+        multiplicity: ManyToOne
+        verbalizes: [ "{EuropeanCountry} has {Population} inhabitants" ]
+
+  - name: LicenseFamily
+    type: EntityType
+    description: "Grouping of SPDX licenses by how they treat derived works."
+    identify_by: [ name ]
+    annotations:
+      om:glossaryTerm: "OpenSourceEurope.LicenseFamily"
+      skos:relatedMatch: "http://spdx.org/rdf/terms#License"
+    relationships:
+      - name: name
+        roles: [ concept: LicenseFamilyName ]
+        multiplicity: OneToOne
+        verbalizes: [ "{LicenseFamily} is named {LicenseFamilyName}" ]
+
+  - name: ProgrammingLanguage
+    type: EntityType
+    description: "A programming language as detected by GitHub Linguist."
+    identify_by: [ name ]
+    annotations:
+      skos:closeMatch: "https://schema.org/ComputerLanguage"
+    relationships:
+      - name: name
+        roles: [ concept: LanguageName ]
+        multiplicity: OneToOne
+        verbalizes: [ "{ProgrammingLanguage} is named {LanguageName}" ]
+
+  # ---- Quarterly observations (RDF Data Cube style) ----------------------------
+
+  - name: EconomyQuarter
+    type: EntityType
+    description: "The GitHub activity of one economy in one quarter."
+    identify_by: [ economy, quarter ]
+    annotations:
+      skos:broadMatch: "http://purl.org/linked-data/cube#Observation"
+    relationships:
+      - name: economy
+        roles: [ concept: Economy ]
+        multiplicity: ManyToOne
+        verbalizes: [ "{EconomyQuarter} is about {Economy}" ]
+      - name: quarter
+        roles: [ concept: Quarter ]
+        multiplicity: ManyToOne
+        verbalizes: [ "{EconomyQuarter} covers {Quarter}" ]
+      - name: developers
+        description: "Accounts in the economy with public activity in the quarter."
+        roles: [ concept: Count ]
+        multiplicity: ManyToOne
+        verbalizes: [ "{EconomyQuarter} counts {Count} open source developers" ]
+        annotations:
+          om:glossaryTerm: "OpenSourceEurope.OpenSourceDeveloper"
+      - name: repositories
+        roles: [ concept: Count ]
+        multiplicity: ManyToOne
+        verbalizes: [ "{EconomyQuarter} counts {Count} active repositories" ]
+      - name: organizations
+        roles: [ concept: Count ]
+        multiplicity: ManyToOne
+        verbalizes: [ "{EconomyQuarter} counts {Count} active organisations" ]
+      - name: git_pushes
+        roles: [ concept: Count ]
+        multiplicity: ManyToOne
+        verbalizes: [ "{EconomyQuarter} counts {Count} git pushes" ]
+
+  - name: LicenseFamilyQuarter
+    type: EntityType
+    description: "How many EU27 accounts pushed to repositories of one license family in one quarter."
+    identify_by: [ license_family, quarter ]
+    annotations:
+      skos:broadMatch: "http://purl.org/linked-data/cube#Observation"
+    relationships:
+      - name: license_family
+        roles: [ concept: LicenseFamily ]
+        multiplicity: ManyToOne
+        verbalizes: [ "{LicenseFamilyQuarter} is about {LicenseFamily}" ]
+      - name: quarter
+        roles: [ concept: Quarter ]
+        multiplicity: ManyToOne
+        verbalizes: [ "{LicenseFamilyQuarter} covers {Quarter}" ]
+      - name: eu27_pushers
+        roles: [ concept: Count ]
+        multiplicity: ManyToOne
+        verbalizes: [ "{LicenseFamilyQuarter} counts {Count} EU27 pushers" ]
+
+  - name: LanguageQuarter
+    type: EntityType
+    description: "How many EU27 accounts pushed code in one programming language in one quarter."
+    identify_by: [ language, quarter ]
+    annotations:
+      skos:broadMatch: "http://purl.org/linked-data/cube#Observation"
+    relationships:
+      - name: language
+        roles: [ concept: ProgrammingLanguage ]
+        multiplicity: ManyToOne
+        verbalizes: [ "{LanguageQuarter} is about {ProgrammingLanguage}" ]
+      - name: quarter
+        roles: [ concept: Quarter ]
+        multiplicity: ManyToOne
+        verbalizes: [ "{LanguageQuarter} covers {Quarter}" ]
+      - name: eu27_pushers
+        roles: [ concept: Count ]
+        multiplicity: ManyToOne
+        verbalizes: [ "{LanguageQuarter} counts {Count} EU27 pushers" ]

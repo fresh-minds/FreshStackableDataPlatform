@@ -1,0 +1,41 @@
+[PrefixDeclaration]
+:		https://eu-sovereigndataplatform.com/ontology/dfu#
+
+[MappingDeclaration] @collection [[
+mappingId	Economy-economy_developers
+target		:Economy/{iso2_code} a :Economy ; :Economy.code {iso2_code} ; :Economy.name {economy_name} .
+source		SELECT economy_name, iso2_code FROM gold.dfu_opensource_usage_gold.mart_oss_europe_vs_world
+
+mappingId	EconomyQuarter-country_quarter_activity
+target		:EconomyQuarter/{iso2_code}/{quarter_start_date} a :EconomyQuarter ; :EconomyQuarter.economy :Economy/{iso2_code} ; :EconomyQuarter.quarter {quarter_start_date} ; :EconomyQuarter.developers {developers} ; :EconomyQuarter.repositories {repositories} ; :EconomyQuarter.organizations {organizations} ; :EconomyQuarter.git_pushes {git_pushes} .
+source		SELECT developers, git_pushes, iso2_code, organizations, quarter_start_date, repositories FROM gold.dfu_opensource_usage_gold.mart_oss_country_quarter
+
+mappingId	EconomyQuarter-economy_developers
+target		:EconomyQuarter/{iso2_code}/{quarter_start_date} a :EconomyQuarter ; :EconomyQuarter.economy :Economy/{iso2_code} ; :EconomyQuarter.quarter {quarter_start_date} ; :EconomyQuarter.developers {developers} .
+source		SELECT developers, iso2_code, quarter_start_date FROM gold.dfu_opensource_usage_gold.mart_oss_europe_vs_world
+
+mappingId	EuropeanCountry-country
+target		:Economy/{iso2_code} a :EuropeanCountry ; :Economy.code {iso2_code} ; :Economy.name {country_name} ; :EuropeanCountry.region :Region.{region_key} .
+source		SELECT country_name, iso2_code, upper(replace(region, ' ', '_')) AS region_key FROM silver.dfu_opensource_usage_silver.dfu_european_countries
+
+mappingId	EuropeanCountry-country_quarter_activity
+target		:Economy/{iso2_code} a :EuropeanCountry ; :Economy.code {iso2_code} ; :EuropeanCountry.population {population_2024} .
+source		SELECT iso2_code, population_2024 FROM gold.dfu_opensource_usage_gold.mart_oss_country_quarter
+
+mappingId	LanguageQuarter-language_trends_eu
+target		:LanguageQuarter/{language}/{quarter_start_date} a :LanguageQuarter ; :LanguageQuarter.language :ProgrammingLanguage/{language} ; :LanguageQuarter.quarter {quarter_start_date} ; :LanguageQuarter.eu_27_pushers {pushers} .
+source		SELECT language, pushers, quarter_start_date FROM gold.dfu_opensource_usage_gold.mart_oss_language_trends_eu
+
+mappingId	LicenseFamily-license_mix_eu
+target		:LicenseFamily/{license_family} a :LicenseFamily ; :LicenseFamily.name :LicenseFamilyName.{license_family_key} .
+source		SELECT license_family, upper(replace(license_family, ' ', '_')) AS license_family_key FROM gold.dfu_opensource_usage_gold.mart_oss_license_mix_eu
+
+mappingId	LicenseFamilyQuarter-license_mix_eu
+target		:LicenseFamilyQuarter/{license_family}/{quarter_start_date} a :LicenseFamilyQuarter ; :LicenseFamilyQuarter.license_family :LicenseFamily/{license_family} ; :LicenseFamilyQuarter.quarter {quarter_start_date} ; :LicenseFamilyQuarter.eu_27_pushers {pushers} .
+source		SELECT license_family, pushers, quarter_start_date FROM gold.dfu_opensource_usage_gold.mart_oss_license_mix_eu
+
+mappingId	ProgrammingLanguage-language_trends_eu
+target		:ProgrammingLanguage/{language} a :ProgrammingLanguage ; :ProgrammingLanguage.name {language} .
+source		SELECT language FROM gold.dfu_opensource_usage_gold.mart_oss_language_trends_eu
+
+]]

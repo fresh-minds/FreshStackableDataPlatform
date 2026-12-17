@@ -1,0 +1,183 @@
+# Apache Ossie mapping (spec 0.3.0.dev0): how the fields of the dbt semantic
+# model (generated/dfu.semantic_model.yaml) populate the concepts of
+# dfu.ontology.yaml. Expressions are DATASET.FIELD of the semantic model;
+# the quarterly observations are identified by (subject, quarter).
+version: "0.3.0.dev0"
+name: dfu_opensource_usage_mapping
+description: >
+  Populates the DFU ontology from the dbt semantic model of the gold marts.
+  Economy codes come from both country_quarter_activity (European countries) and
+  economy_developers (EU27 aggregate and comparison economies).
+ontology_ref:
+  name: dfu_opensource_usage
+  iri: ./dfu.ontology.yaml
+semantic_model_ref:
+  name: dfu_opensource_usage_metrics
+  iri: ./generated/dfu.semantic_model.yaml
+concept_mappings:
+
+  - concept: Economy
+    object_mappings:
+      - referent_mappings:
+          - relationship: code
+            expression: "economy_developers.economy"
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: code
+              expression: "economy_developers.economy"
+        children:
+          - relationship: name
+            object_mapping:
+              concept: EconomyName
+              expression: "economy_developers.economy_name"
+
+  - concept: EuropeanCountry
+    object_mappings:
+      - referent_mappings:
+          - relationship: code
+            expression: "country.country"
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: code
+              expression: "country.country"
+        children:
+          - relationship: name
+            object_mapping:
+              concept: EconomyName
+              expression: "country.country_name"
+          - relationship: region
+            object_mapping:
+              concept: Region
+              expression: "country.region"
+      - object_mapping:
+          referent_mappings:
+            - relationship: code
+              expression: "country.country WHERE ( country.eu_member = TRUE )"
+        relationship: eu_member
+      - object_mapping:
+          referent_mappings:
+            - relationship: code
+              expression: "country_quarter_activity.country"
+        children:
+          - relationship: population
+            object_mapping:
+              concept: Population
+              expression: "country_quarter_activity.population"
+
+  - concept: LicenseFamily
+    object_mappings:
+      - referent_mappings:
+          - relationship: name
+            expression: "license_mix_eu.license_family"
+
+  - concept: ProgrammingLanguage
+    object_mappings:
+      - referent_mappings:
+          - relationship: name
+            expression: "language_trends_eu.language"
+
+  - concept: EconomyQuarter
+    object_mappings:
+      - referent_mappings:
+          - relationship: economy
+            referent_mappings:
+              - relationship: code
+                expression: "economy_developers.economy"
+          - relationship: quarter
+            expression: "economy_developers.quarter_start_date"
+      - referent_mappings:
+          - relationship: economy
+            referent_mappings:
+              - relationship: code
+                expression: "country_quarter_activity.country"
+          - relationship: quarter
+            expression: "country_quarter_activity.quarter_start_date"
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: economy
+              referent_mappings:
+                - relationship: code
+                  expression: "economy_developers.economy"
+            - relationship: quarter
+              expression: "economy_developers.quarter_start_date"
+        children:
+          - relationship: developers
+            object_mapping:
+              concept: Count
+              expression: "economy_developers.economy_developers"
+      - object_mapping:
+          referent_mappings:
+            - relationship: economy
+              referent_mappings:
+                - relationship: code
+                  expression: "country_quarter_activity.country"
+            - relationship: quarter
+              expression: "country_quarter_activity.quarter_start_date"
+        children:
+          - relationship: developers
+            object_mapping:
+              concept: Count
+              expression: "country_quarter_activity.developers"
+          - relationship: repositories
+            object_mapping:
+              concept: Count
+              expression: "country_quarter_activity.repositories"
+          - relationship: organizations
+            object_mapping:
+              concept: Count
+              expression: "country_quarter_activity.organizations"
+          - relationship: git_pushes
+            object_mapping:
+              concept: Count
+              expression: "country_quarter_activity.git_pushes"
+
+  - concept: LicenseFamilyQuarter
+    object_mappings:
+      - referent_mappings:
+          - relationship: license_family
+            referent_mappings:
+              - relationship: name
+                expression: "license_mix_eu.license_family"
+          - relationship: quarter
+            expression: "license_mix_eu.quarter_start_date"
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: license_family
+              referent_mappings:
+                - relationship: name
+                  expression: "license_mix_eu.license_family"
+            - relationship: quarter
+              expression: "license_mix_eu.quarter_start_date"
+        children:
+          - relationship: eu27_pushers
+            object_mapping:
+              concept: Count
+              expression: "license_mix_eu.license_pushers"
+
+  - concept: LanguageQuarter
+    object_mappings:
+      - referent_mappings:
+          - relationship: language
+            referent_mappings:
+              - relationship: name
+                expression: "language_trends_eu.language"
+          - relationship: quarter
+            expression: "language_trends_eu.quarter_start_date"
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: language
+              referent_mappings:
+                - relationship: name
+                  expression: "language_trends_eu.language"
+            - relationship: quarter
+              expression: "language_trends_eu.quarter_start_date"
+        children:
+          - relationship: eu27_pushers
+            object_mapping:
+              concept: Count
+              expression: "language_trends_eu.language_pushers"

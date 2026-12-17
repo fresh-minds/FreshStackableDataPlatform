@@ -160,7 +160,7 @@ with DAG(
         staging = dbt_step("silver_staging", "dfu-oss-dbt-staging",
                            "dbt build --select source:github_innovation_graph tag:staging", "staging")
         intermediate = dbt_step("silver_intermediate", "dfu-oss-dbt-intermediate",
-                                "dbt build --select tag:intermediate", "intermediate")
+                                "dbt build --select tag:intermediate tag:semantic", "intermediate")
         gold = dbt_step("gold_marts", "dfu-oss-dbt-gold",
                         "dbt build --select tag:gold test_type:singular", "gold")
         seed >> staging >> intermediate >> gold

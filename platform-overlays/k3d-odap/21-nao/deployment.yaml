@@ -35,6 +35,12 @@ spec:
               cp -L /seed/nao_config.yaml /app/context/nao_config.yaml
               cp -L /seed/RULES.md        /app/context/RULES.md
               mkdir -p /app/context/databases
+              # Business definitions of the DFU demo (Apache Ossie semantic model +
+              # ontology), from ConfigMap dfu-opensource-usage-semantic (demo deploy.sh).
+              if [ -f /seed-semantic/dfu.semantic_model.yaml ]; then
+                mkdir -p /app/context/semantic
+                cp -L /seed-semantic/*.yaml /app/context/semantic/
+              fi
               echo "Running nao sync against Trino (gold + silver) ..."
               cd /app/context && nao sync || echo "WARN: nao sync reported errors (continuing with partial context)"
           env:
@@ -44,6 +50,7 @@ spec:
           volumeMounts:
             - { name: context, mountPath: /app/context }
             - { name: context-seed, mountPath: /seed, readOnly: true }
+            - { name: semantic-seed, mountPath: /seed-semantic, readOnly: true }
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: ["ALL"] }
@@ -86,3 +93,7 @@ spec:
         - name: context-seed
           configMap:
             name: nao-context-seed
+        - name: semantic-seed
+          configMap:
+            name: dfu-opensource-usage-semantic
+            optional: true        # nao starts without the DFU demo too

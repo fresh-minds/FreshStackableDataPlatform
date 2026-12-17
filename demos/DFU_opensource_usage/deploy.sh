@@ -26,9 +26,18 @@ else:
                     "--type", "merge", "-p", json.dumps(patch)], check=True)
 EOF
 
-echo "[1/6] ConfigMap with job scripts"
+echo "[1/6] ConfigMaps with job scripts and the semantic layer (Apache Ossie + OWL)"
+# The jobs ConfigMap also carries the ontology files: om_ontology.py publishes
+# them to OpenMetadata. Regenerate semantic/generated/ with semantic/export.py.
+SEM=(--from-file=semantic/generated/dfu.semantic_model.yaml --from-file=semantic/generated/dfu.ontology.ttl
+     --from-file=semantic/dfu.ontology.yaml --from-file=semantic/dfu.mapping.yaml)
 kubectl -n "$NS" create configmap dfu-opensource-usage-jobs \
-  --from-file=jobs/ --dry-run=client -o yaml \
+  --from-file=jobs/ "${SEM[@]}" --dry-run=client -o yaml \
+  | kubectl label --local -f - app.kubernetes.io/part-of=dfu-opensource-usage -o yaml | kubectl apply -f -
+# nao (the AI agent) mounts this one into its context: metric definitions and concepts.
+kubectl -n "$NS" create configmap dfu-opensource-usage-semantic \
+  --from-file=semantic/generated/dfu.semantic_model.yaml --from-file=semantic/dfu.ontology.yaml \
+  --dry-run=client -o yaml \
   | kubectl label --local -f - app.kubernetes.io/part-of=dfu-opensource-usage -o yaml | kubectl apply -f -
 
 echo "[2/6] ConfigMap with the dbt project (flattened: '/' -> '__')"

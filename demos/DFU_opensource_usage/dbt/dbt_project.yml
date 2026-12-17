@@ -34,6 +34,14 @@ models:
         owner: dfu_team
         layer: silver
         openmetadata: {owner: dfu_team, domain: DFU, tier: Tier.Tier3, tags: [Confidentiality.Public, PII.None]}
+    semantic:
+      +database: silver
+      +schema: dfu_opensource_usage_silver
+      +tags: [semantic, dfu_opensource_usage]
+      +meta:
+        owner: dfu_team
+        layer: silver
+        openmetadata: {owner: dfu_team, domain: DFU, tier: Tier.Tier3, tags: [Confidentiality.Public, PII.None]}
     marts:
       +database: gold
       +schema: dfu_opensource_usage_gold
