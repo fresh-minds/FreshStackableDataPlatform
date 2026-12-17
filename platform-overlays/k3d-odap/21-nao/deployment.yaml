@@ -37,6 +37,10 @@ spec:
               mkdir -p /app/context/databases
               echo "Running nao sync against Trino (gold + silver) ..."
               cd /app/context && nao sync || echo "WARN: nao sync reported errors (continuing with partial context)"
+          env:
+            - name: TRINO_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: trino-static-users, key: nao-agent }
           volumeMounts:
             - { name: context, mountPath: /app/context }
             - { name: context-seed, mountPath: /seed, readOnly: true }
@@ -50,6 +54,10 @@ spec:
           ports:
             - name: http
               containerPort: 5005
+          env:
+            - name: TRINO_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: trino-static-users, key: nao-agent }
           envFrom:
             - configMapRef:
                 name: nao

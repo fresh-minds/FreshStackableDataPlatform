@@ -66,8 +66,11 @@ PUBLIC = ["Confidentiality.Public", "PII.None"]
 
 # Connections: identical to the platform's governance_om_ingest workflows, so these
 # runs never change the stored service connections.
+# Trino authenticates every caller since 2026-12-17: OpenMetadata reads as
+# the read-only service account "openmetadata" (OPA role platform_reader).
 TRINO = {"type": "Trino", "hostPort": "trino-coordinator.odap-platform.svc.cluster.local:8443",
-         "username": "smoketest", "verify": "False", "connectionArguments": {"http_scheme": "https"}}
+         "username": "openmetadata", "authType": {"password": os.environ["TRINO_OM_PASSWORD"]},
+         "verify": "False", "connectionArguments": {"http_scheme": "https"}}
 DFU_DATABASES = {"includes": [r"^trino\.(bronze|silver|gold)$"]}
 DFU_SCHEMAS = {"includes": [rf"^trino\.{layer}\.dfu_opensource_usage_{layer}$" for layer in LAYERS]}
 

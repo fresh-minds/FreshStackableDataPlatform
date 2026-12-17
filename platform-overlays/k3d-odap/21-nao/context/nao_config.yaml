@@ -9,6 +9,8 @@ databases:
     verify: false
     catalog: gold
     user: nao-agent
+    # Trino authenticates every caller since 2026-12-17.
+    password: "{{ env('TRINO_PASSWORD') }}"
     templates:
       - columns
       - preview
@@ -27,6 +29,8 @@ databases:
     verify: false
     catalog: silver
     user: nao-agent
+    # Trino authenticates every caller since 2026-12-17.
+    password: "{{ env('TRINO_PASSWORD') }}"
     templates:
       - columns
       - preview

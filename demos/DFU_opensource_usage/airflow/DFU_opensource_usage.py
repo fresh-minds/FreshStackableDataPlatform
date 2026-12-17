@@ -71,6 +71,8 @@ COMMON_ENV = [
     k8s.V1EnvVar(name="TRINO_HOST", value=TRINO_HOST),
     k8s.V1EnvVar(name="TRINO_PORT", value="8443"),
     k8s.V1EnvVar(name="TRINO_USER", value="smoketest"),
+    # Trino authenticates every caller since 2026-12-17.
+    _secret("TRINO_PASSWORD", "trino-static-users", "smoketest"),
     k8s.V1EnvVar(name="AIRFLOW_RUN_ID", value="{{ run_id }}"),
     k8s.V1EnvVar(name="PYTHONUNBUFFERED", value="1"),
 ]
@@ -78,6 +80,8 @@ OM_ENV = [
     k8s.V1EnvVar(name="OM_URL", value="http://openmetadata.odap-meta.svc.cluster.local:8585/api"),
     k8s.V1EnvVar(name="OM_UI", value="https://openmetadata.odap.local:8443"),
     _secret("OM_JWT_TOKEN", "openmetadata-admin", "jwtToken"),
+    # OpenMetadata catalogs Trino as its own read-only service account.
+    _secret("TRINO_OM_PASSWORD", "trino-static-users", "openmetadata"),
     _secret("AIRFLOW_DB_PW", "airflow-postgres-credentials", "adminUser.password"),
     _secret("SUPERSET_USER", "superset-postgres-credentials", "adminUser.username"),
     _secret("SUPERSET_PASSWORD", "superset-postgres-credentials", "adminUser.password"),

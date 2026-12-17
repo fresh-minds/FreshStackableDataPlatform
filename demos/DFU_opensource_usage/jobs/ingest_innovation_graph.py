@@ -228,7 +228,9 @@ def main() -> int:
     load_date = os.environ.get("LOAD_DATE") or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     log("start", run_id=os.environ.get("AIRFLOW_RUN_ID", "-"), load_date=load_date, base_url=BASE_URL)
     client = s3()
+    from trino.auth import BasicAuthentication
     conn = trino_connect(host=TRINO_HOST, port=TRINO_PORT, user=TRINO_USER,
+                         auth=BasicAuthentication(TRINO_USER, os.environ["TRINO_PASSWORD"]),
                          http_scheme="https", verify=False)
     cur = conn.cursor()
     for layer, bucket in (("bronze", "odap-bronze"), ("silver", "odap-silver"), ("gold", "odap-gold")):

@@ -1,12 +1,14 @@
-# In-cluster profile. Trino runs with `authentication: []` — only the
-# X-Trino-User header is sent; OPA authorises the technical user `smoketest`.
+# In-cluster profile. Trino authenticates every caller (since 2026-12-17):
+# the technical user `smoketest` logs in with a password from Secret
+# trino-static-users; OPA authorises it.
 dfu_opensource_usage:
   target: prod
   outputs:
     prod:
       type: trino
-      method: none
+      method: ldap        # HTTP basic auth (Trino password authenticator)
       user: smoketest
+      password: "{{ env_var('TRINO_PASSWORD') }}"
       host: trino-coordinator.odap-platform.svc.cluster.local
       port: 8443
       http_scheme: https
