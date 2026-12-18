@@ -43,6 +43,11 @@ kubectl -n "$NS" create configmap dfu-opensource-usage-semantic \
   --from-file=semantic/generated/dfu.semantic_model.yaml --from-file=semantic/dfu.ontology.yaml \
   --dry-run=client -o yaml \
   | kubectl label --local -f - app.kubernetes.io/part-of=dfu-opensource-usage -o yaml | kubectl apply -f -
+# The platform MCP server (platform-overlays/k3d-odap/24-mcp) also reads the Ossie mapping: which
+# columns hold which concept. Its own ConfigMap, so nao (which copies every *.yaml) is unchanged.
+kubectl -n "$NS" create configmap dfu-opensource-usage-semantic-mapping \
+  --from-file=semantic/dfu.mapping.yaml --dry-run=client -o yaml \
+  | kubectl label --local -f - app.kubernetes.io/part-of=dfu-opensource-usage -o yaml | kubectl apply -f -
 
 echo "[2/6] ConfigMap with the dbt project (flattened: '/' -> '__')"
 args=()

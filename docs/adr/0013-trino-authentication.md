@@ -1,6 +1,6 @@
 # ADR-0013: Trino authenticates every caller
 
-| Status | **Accepted** |
+| Status | **Accepted**; amended by ADR-0015 (one impersonation exception) |
 |---|---|
 | Date | 2026-12-17 |
 | Deciders | Platform Architect |
@@ -48,6 +48,9 @@ Trino requires authentication, with two authenticators
 - **Nobody may impersonate.** `ImpersonateUser` is no longer an allowed
   meta-operation in `trino-base.rego`: once callers are authenticated, a
   password account sending another user's name in `X-Trino-User` is denied.
+  *Amended by ADR-0015 (2026-12-18):* the MCP server's account `mcp-server`
+  may act for people, never for service accounts
+  (`platform-overlays/k3d-odap/24-mcp/opa/trino-mcp-impersonation.rego`).
 
 ## Consequences
 

@@ -42,6 +42,7 @@ Browser / ODAP Portal (/embed/{nao,litellm,langfuse}/)
 | `23-langfuse/` | Full Langfuse v3 stack (`langfuse-web`, `langfuse-worker`, Postgres, ClickHouse, Redis, MinIO S3 event/media storage, native Keycloak OIDC). |
 | `portal-patch/` | Non-destructive multi-stage Docker build on top of `odap/portal:public-20261020-no-recents` adding `/embed/{nao,litellm,langfuse}/`, sidebar **AI & Agents** section, `+ New → Ask nao`, and homepage tiles; removes the Trino tile (`/go/trino/` → Superset), the Multica/Nanitics pages, the six business personas (handbooks, Academy tracks, `/me` data) and Power BI (`/embed/powerbi/` → Superset); `/access-request/` embeds the data-product request page of om-access-bridge, with a homepage tile *Data access*; `/semantic-layer/` embeds the DFU semantic layer page (`/dfu-semantic/`, served by the DFU docs server), with a homepage tile *Semantic layer*; replaces the UWV branding with *EU Sovereign Data Platform* and drops the NiFi and Kafka tiles (not deployed). Live tag: `odap/portal:public-20261218-public-demo`. |
 | `public-demo/` | One-click sign-in of the shared public demo account (see *Public demo* below). |
+| `24-mcp/` | Platform MCP server at `/mcp`: AI assistants (Claude, ChatGPT, VS Code, Cursor) use the catalog, the semantic layer and the data as the signed-in person, read-only (ADR-0015; see *MCP server* below and `24-mcp/README.md`). |
 | `coredns/pin-upstreams.sh` | Pins CoreDNS to fixed public resolvers (see below). |
 
 ## Re-apply Commands
@@ -51,6 +52,7 @@ kubectl apply -k platform-overlays/k3d-odap/23-langfuse/
 kubectl apply -k platform-overlays/k3d-odap/22-litellm/
 kubectl apply -f platform-overlays/k3d-odap/22-litellm/ollama-service.yaml
 kubectl apply -k platform-overlays/k3d-odap/21-nao/
+kubectl apply -k platform-overlays/k3d-odap/24-mcp/     # after its setup scripts, see 24-mcp/README.md
 ```
 
 ## nao single sign-on (`21-nao/sso-bridge*`)
@@ -76,6 +78,7 @@ kubectl -n odap-platform create secret generic nao-sso-bridge \
   --from-literal=bridge-secret="$(openssl rand -hex 32)"   # once
 platform-overlays/k3d-odap/21-nao/sso-bridge/build-and-load.sh
 kubectl apply -k platform-overlays/k3d-odap/21-nao/
+kubectl apply -k platform-overlays/k3d-odap/24-mcp/     # after its setup scripts, see 24-mcp/README.md
 ```
 
 ## LiteLLM single sign-on (`22-litellm/sso-bridge*`)
@@ -163,6 +166,31 @@ Done by hand on the live cluster (not in code):
 - What demo gets: Superset Reader, Airflow Viewer, OpenMetadata read-only,
   Grafana viewer, nao, the semantic layer and dbt docs. nao chat history is
   shared by all demo visitors.
+
+## MCP server (`24-mcp/`, 2026-12-18)
+
+`https://platform.eu-sovereigndataplatform.com/mcp` lets AI assistants sign
+in with Keycloak (dynamic client registration, PKCE, consent) and work as the
+person: Trino queries run as them through the account `mcp-server`, which OPA
+lets act for people only (ADR-0015 amends ADR-0013). Install, tests and
+operations: `24-mcp/README.md`; public page: `/ai/` on the marketing site.
+
+Done on the live cluster outside `kubectl apply -k 24-mcp/` (all scripted
+and idempotent, except the OpenMetadata admin step):
+
+- Secret `trino-static-users`: key `mcp-server`; Secret `platform-mcp`
+  (`setup-secrets.sh`).
+- Keycloak realm `odap`: client scope `mcp` (audience, `sub` and
+  `preferred_username` mappers; realm default optional scope), anonymous
+  client-registration policies (trusted AI-client hosts, max 1,000 clients,
+  allowed scopes `mcp`, `offline_access`, `basic`, `openid`) and client
+  policy `mcp-dynamic-clients` (PKCE S256, consent, no implicit or password
+  grant) (`keycloak/setup-keycloak.sh`).
+- OpenMetadata: bot `mcpcatalogbot` with role `McpCatalogReaderRole` and
+  policy `McpCatalogReaderPolicy` (`setup-om-bot.py`, needs a temporary admin).
+- ConfigMap `dfu-opensource-usage-semantic-mapping` (DFU `deploy.sh`).
+- Edge Caddy: the `/mcp` route with its rate limit, the Keycloak well-known
+  rewrites and the registration rate limit (`website/edge/Caddyfile.excerpt`).
 
 ## Pinned CoreDNS upstreams (`coredns/pin-upstreams.sh`)
 

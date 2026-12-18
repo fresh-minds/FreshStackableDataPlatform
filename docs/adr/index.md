@@ -24,6 +24,7 @@ wordt niet bewerkt maar als "superseded by" gemarkeerd.
 | [0012](0012-data-access-requests-on-openmetadata-2.md) | Data access requests on OpenMetadata 2.x tasks | Accepted |
 | [0013](0013-trino-authentication.md) | Trino authenticates every caller | Accepted |
 | [0014](0014-semantic-layer-ossie-and-ontologies.md) | Semantic layer in dbt, exchanged as Apache Ossie; ontologies in OpenMetadata | Accepted (DFU demo) |
+| [0015](0015-mcp-server.md) | A governed MCP server: AI assistants work as the signed-in person | Accepted |
 | [0009](0009-networkpolicies-strategy.md) | NetworkPolicies — default-deny in cloud, off in k3d | Accepted |
 | [0010](0010-platform-config-single-source.md) | platform-config.yaml als single source of truth | Accepted |
 | [0011](0011-entra-broker-via-keycloak.md) | Entra ID via Keycloak-brokering | Accepted |

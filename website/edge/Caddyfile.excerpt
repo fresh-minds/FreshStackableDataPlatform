@@ -3,8 +3,10 @@
 # /etc/caddy/Caddyfile, Caddy binary /opt/caddy/caddy with the rate_limit
 # plugin). Shared snippets it relies on (odap_access_log, odap_tls,
 # odap_upstream, odap_signin) are defined there and are not repeated here.
-# Change the live file, validate, reload:
-#   sudo /opt/caddy/caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile
+# Change the live file (back it up first), validate, reload. Validate with
+# /opt/caddy/caddy (the plain caddy on the PATH lacks rate_limit) and the env
+# file of the service (the main Caddyfile reads {$...} variables from it):
+#   sudo /opt/caddy/caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile --envfile /etc/caddy/caddy.env
 #   sudo systemctl reload caddy
 # The demo refusal (odap_demo_block_all) is also imported by the opensearch,
 # minio-console, spark, litellm and langfuse hosts.
@@ -68,6 +70,42 @@
     }
 }
 
+# Keycloak (only the realm odap is public). For the MCP server, two additions
+# (2026-12-18): the RFC 8414 well-known paths that MCP clients try first, and a
+# rate limit on dynamic client registration.
+keycloak.eu-sovereigndataplatform.com {
+    import odap_access_log
+    import odap_tls
+    @account_root path /
+    redir @account_root /realms/odap/account/ 302
+    # MCP clients (AI assistants) look up the authorization server with the
+    # issuer path after the well-known path (RFC 8414 3.1); Keycloak serves
+    # that metadata under the realm.
+    rewrite /.well-known/oauth-authorization-server/realms/odap /realms/odap/.well-known/oauth-authorization-server
+    rewrite /.well-known/openid-configuration/realms/odap /realms/odap/.well-known/openid-configuration
+    # Dynamic client registration, which MCP clients use to register
+    # themselves (FreshStackable platform-overlays/k3d-odap/24-mcp): fair use
+    # per address. Keycloak only accepts known AI-client redirect hosts.
+    @dcr path /realms/odap/clients-registrations/*
+    handle @dcr {
+        rate_limit {
+            zone odap_dcr {
+                key {remote_host}
+                events 30
+                window 10m
+            }
+        }
+        import odap_upstream
+    }
+    @realm path /realms/odap/* /resources/* /robots.txt
+    handle @realm {
+        import odap_upstream
+    }
+    handle {
+        respond 404
+    }
+}
+
 platform.eu-sovereigndataplatform.com {
     import odap_access_log
     import odap_tls
@@ -92,6 +130,21 @@ platform.eu-sovereigndataplatform.com {
         redir * /embed/airflow/ 302
     }
     handle /oauth2/* {
+        import odap_upstream
+    }
+    # Platform MCP server (FreshStackable platform-overlays/k3d-odap/24-mcp):
+    # it checks the Keycloak bearer token itself (401 with OAuth metadata
+    # otherwise), so these paths skip the portal sign-in. Fair use per address
+    # here, per person and per AI client in the server.
+    @mcp path /mcp /mcp/* /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/*
+    handle @mcp {
+        rate_limit {
+            zone odap_mcp {
+                key {remote_host}
+                events 300
+                window 1m
+            }
+        }
         import odap_upstream
     }
     handle {
