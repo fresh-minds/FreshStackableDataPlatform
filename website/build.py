@@ -26,7 +26,7 @@ UPDATED = date(2026, 12, 18)
 
 # Seller: public company details from freshminds.nl (chosen by the owner).
 COMPANY = {
-    "name": "Freshminds",
+    "name": "FreshMinds",
     "street": "Dellaertweg 9-E",
     "city": "2316 WZ Leiden",
     "email": "hello@freshminds.nl",
@@ -41,11 +41,7 @@ MAIL_DEMO = f"mailto:{COMPANY['email']}?subject=Gesprek%20over%20het%20EU%20Sove
 NAV = [("/platform/", "Platform"), ("/soevereiniteit/", "Soevereiniteit"),
        ("/demo/", "Live demo"), ("/aanpak/", "Aanpak"), ("/contact/", "Contact")]
 
-LOGO = ('<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">'
-        '<rect width="34" height="34" rx="9" fill="#101c33"/>'
-        '<path d="M9 12.5 17 8l8 4.5-8 4.5z" fill="#ffb98a"/>'
-        '<path d="m9 17 8 4.5 8-4.5" fill="none" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>'
-        '<path d="m9 21.5 8 4.5 8-4.5" fill="none" stroke="#c2560f" stroke-width="2" stroke-linejoin="round"/></svg>')
+LOGO = '<img class="logo" src="/assets/img/freshminds.png" alt="" width="44" height="44">'
 
 
 def icon(name: str) -> str:
@@ -69,7 +65,7 @@ def icon(name: str) -> str:
 
 def shot(img: str, alt: str, caption: str = "", w: int = 1600, h: int = 1000) -> str:
     cap = f"<figcaption>{caption}</figcaption>" if caption else ""
-    return (f'<figure class="shot"><div class="shot-bar" aria-hidden="true"><i></i><i></i><i></i></div>'
+    return (f'<figure class="shot">'
             f'<img src="/assets/img/{img}" alt="{alt}" width="{w}" height="{h}" loading="lazy" decoding="async">{cap}</figure>')
 
 
@@ -99,7 +95,8 @@ def layout(path: str, title: str, description: str, body: str, lang: str = "nl")
 <link rel="alternate" hreflang="nl" href="{SITE}/">
 <link rel="alternate" hreflang="en" href="{SITE}/en/">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/poppins-latin-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/poppins-latin-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{BRAND}">
@@ -109,7 +106,7 @@ def layout(path: str, title: str, description: str, body: str, lang: str = "nl")
 <meta property="og:image" content="{SITE}/assets/img/og.png">
 <meta property="og:locale" content="{'en_GB' if lang == 'en' else 'nl_NL'}">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#101c33">
+<meta name="theme-color" content="#2f45c2">
 </head>
 <body>
 <a class="skip" href="#main">{'Skip to content' if lang == 'en' else 'Naar de inhoud'}</a>
@@ -154,10 +151,10 @@ def home() -> str:
  <div>{shot("portal.webp", "Het portaal van het EU Sovereign Data Platform met tegels voor alle onderdelen")}</div>
 </div></section>
 
-<section class="dark tight"><div class="wrap">
+<section class="dark"><div class="wrap">
  <div class="section-head"><span class="eyebrow">Waarom nu</span>
   <h2>Regie over data is geen bijzaak meer</h2></div>
- <div class="grid g3">
+ <div class="grid g3 numbered">
   <div class="card"><h3>Nieuwe plichten</h3><p>De Cyberbeveiligingswet (de Nederlandse invulling van NIS2) geldt sinds 15 augustus 2026, zonder overgangstermijn.
   Daarnaast vragen DORA, de AI Act en de AVG om aantoonbare grip op waar data staat en wie erbij kan.</p></div>
   <div class="card"><h3>Afhankelijkheid</h3><p>De Tweede Kamer vroeg in maart 2025 om risicoanalyses en exitstrategieën voor overheidssystemen bij
@@ -167,22 +164,22 @@ def home() -> str:
  </div>
 </div></section>
 
-<section><div class="wrap">
+<section class="blue"><div class="wrap">
  <div class="section-head"><span class="eyebrow">Het platform</span>
   <h2>Alles wat een datateam nodig heeft, in één samenhangend geheel</h2>
   <p class="lead">Geen losse proeftuin, maar een werkend platform met één login, één catalogus en toegangsregels die overal gelden.</p></div>
- <div class="grid g3">
-  <div class="card">{icon("flow")}<h3>Inname &amp; orkestratie</h3><p>Pipelines plannen en bewaken, transformaties als code met tests en documentatie.</p>
+ <div class="grid g3 numbered">
+  <div class="card"><h3>Inname &amp; orkestratie</h3><p>Pipelines plannen en bewaken, transformaties als code met tests en documentatie.</p>
    <div class="tags"><span class="tag">Apache Airflow</span><span class="tag">dbt</span></div></div>
-  <div class="card">{icon("db")}<h3>Lakehouse</h3><p>Open tabelformaten op S3-opslag, met één SQL-engine voor brons-, zilver- en goudlagen.</p>
+  <div class="card"><h3>Lakehouse</h3><p>Open tabelformaten op S3-opslag, met één SQL-engine voor brons-, zilver- en goudlagen.</p>
    <div class="tags"><span class="tag">Trino</span><span class="tag">Delta Lake</span><span class="tag">MinIO</span><span class="tag">Hive Metastore</span></div></div>
-  <div class="card">{icon("book")}<h3>Catalogus &amp; governance</h3><p>Lineage van bron tot dashboard, eigenaarschap, begrippenlijst, datakwaliteit en een ontologie van je domein.</p>
+  <div class="card"><h3>Catalogus &amp; governance</h3><p>Lineage van bron tot dashboard, eigenaarschap, begrippenlijst, datakwaliteit en een ontologie van je domein.</p>
    <div class="tags"><span class="tag">OpenMetadata</span><span class="tag">Apache Ossie</span></div></div>
-  <div class="card">{icon("lock")}<h3>Toegang per dataproduct</h3><p>Single sign-on en beleidsregels als code. Gebruikers vragen toegang aan, eigenaren keuren goed, de regels gaan direct in.</p>
+  <div class="card"><h3>Toegang per dataproduct</h3><p>Single sign-on en beleidsregels als code. Gebruikers vragen toegang aan, eigenaren keuren goed, de regels gaan direct in.</p>
    <div class="tags"><span class="tag">Keycloak</span><span class="tag">Open Policy Agent</span></div></div>
-  <div class="card">{icon("chart")}<h3>Analyse &amp; dashboards</h3><p>Dashboards en SQL voor analisten, notebooks voor data scientists, op dezelfde gegevens en met dezelfde rechten.</p>
+  <div class="card"><h3>Analyse &amp; dashboards</h3><p>Dashboards en SQL voor analisten, notebooks voor data scientists, op dezelfde gegevens en met dezelfde rechten.</p>
    <div class="tags"><span class="tag">Apache Superset</span><span class="tag">JupyterHub</span></div></div>
-  <div class="card">{icon("spark")}<h3>AI op je eigen data</h3><p>Een assistent die vragen in gewone taal beantwoordt met SQL op je platform, met lokale taalmodellen en volledige tracing.</p>
+  <div class="card"><h3>AI op je eigen data</h3><p>Een assistent die vragen in gewone taal beantwoordt met SQL op je platform, met lokale taalmodellen en volledige tracing.</p>
    <div class="tags"><span class="tag">nao</span><span class="tag">LiteLLM</span><span class="tag">Langfuse</span><span class="tag">Lokale LLM's</span></div></div>
  </div>
  <p class="small muted mt-m">Draait op Kubernetes met de open-source operators van het Stackable Data Platform. Monitoring en logging met Prometheus, Grafana en OpenSearch.
@@ -213,7 +210,7 @@ def home() -> str:
   </ul></div>
 </div></section>
 
-<section class="alt"><div class="wrap">
+<section class="lavender"><div class="wrap">
  <div class="section-head"><span class="eyebrow">Aanpak</span><h2>In drie stappen naar productie</h2></div>
  <div class="steps">
   <div class="step"><div class="meta">± 6 weken</div><h3>Pilot</h3><p>Eén concrete use case live op jouw infrastructuur of bij een Europese cloudaanbieder naar keuze, met je eigen data.</p></div>
@@ -331,10 +328,10 @@ def sovereignty() -> str:
    <li>Infrastructuur en configuratie reproduceerbaar op elk Kubernetes-cluster</li>
    <li>Geen afhankelijkheid van ons: je team kan het platform zelf beheren</li>
   </ul></div>
- <div class="note"><h3>Eerlijk over deze demo</h3>
-  <p>De publieke demo draait op eigen hardware van {COMPANY['name']}. Bezoekers bereiken hem via een doorgeefserver bij Microsoft Azure (regio West-Europa),
-  die ook deze website serveert. Dat is een tijdelijke keuze voor de demo; we verhuizen deze server naar een Europese aanbieder.
-  Een productie-installatie draait volledig op de infrastructuur die jij kiest.</p></div>
+ <div class="note"><h3>Zie het in de praktijk</h3>
+  <p>In de live demo zie je hoe data van bron tot dashboard in open formaten staat, met transformaties en definities als code.
+  Alles wat je daar ziet, draait in productie op de infrastructuur die jij kiest.</p>
+  <p class="mb-0"><a href="/demo/">Naar de live demo →</a></p></div>
 </div></section>
 
 <section><div class="wrap"><div class="cta-band">
@@ -380,7 +377,7 @@ def demo() -> str:
    <li><b>Het account is gedeeld.</b> Iedereen logt in als <span class="cred">demo</span>. Andere bezoekers kunnen zien wat je in de AI-chat vraagt: vul geen persoonsgegevens of vertrouwelijke informatie in.</li>
    <li><b>Alleen lezen.</b> Je kunt alles bekijken en query's uitvoeren, maar niets wijzigen, starten of verwijderen.</li>
    <li><b>Niet alles is open.</b> Notebooks (code uitvoeren), uploads, logbestanden, objectopslag, de AI-gateway en LLM-tracing zijn niet beschikbaar met het gedeelde account. Die laten we graag zien in een begeleide demo.</li>
-   <li><b>Beschikbaarheid.</b> De demo draait op eigen hardware en is soms even niet bereikbaar, bijvoorbeeld tijdens onderhoud.</li>
+   <li><b>Beschikbaarheid.</b> De demo is soms even niet bereikbaar, bijvoorbeeld tijdens onderhoud.</li>
   </ul></div>
  {shot("superset.webp", "Het Superset-dashboard Open Source Usage in Europe in de demo")}
 </div></section>
@@ -477,7 +474,7 @@ def privacy() -> str:
   <li><b>Serverlogboeken.</b> Bij elk bezoek registreert de webserver technische gegevens: IP-adres, tijdstip, opgevraagde pagina,
   statuscode en hostnaam (zonder zoekparameters en zonder headers). Grondslag: ons gerechtvaardigd belang bij het beveiligen en beheren van de dienst.
   We gebruiken deze gegevens alleen voor beveiliging en beheer, delen ze niet en bewaren ze niet langer dan daarvoor nodig is.</li>
-  <li><b>Hosting.</b> De webserver is een virtuele machine bij Microsoft Azure in de regio West-Europa; Microsoft treedt op als verwerker.</li>
+  <li><b>Hosting.</b> De website en de demo draaien op servers binnen de Europese Unie. Waar we daarvoor een hostingpartij inschakelen, treedt die op als verwerker.</li>
  </ul>
 
  <h2>De publieke demo</h2>
@@ -488,8 +485,7 @@ def privacy() -> str:
   <li><b>Functionele cookies.</b> Om je ingelogd te houden gebruikt de demo noodzakelijke sessiecookies. De knop “Open de live demo” zet
   daarnaast één cookie (<code>odap_demo</code>) dat na twee minuten vervalt en alleen dient om je automatisch in te loggen.</li>
   <li><b>Logboeken.</b> De demo registreert aanmeldingen en technische gegevens (zoals hierboven) voor beveiliging en beheer.</li>
-  <li><b>Waar het draait.</b> De demo draait op eigen hardware van {c['name']}; het verkeer loopt via de webserver bij Microsoft Azure (West-Europa).
-  De AI-assistent gebruikt een taalmodel dat op die eigen hardware draait; je vragen gaan niet naar een externe AI-dienst.</li>
+  <li><b>AI-assistent.</b> De AI-assistent gebruikt een taalmodel dat binnen het platform draait; je vragen gaan niet naar een externe AI-dienst.</li>
  </ul>
 
  <h2>Contact per e-mail</h2>

@@ -2,13 +2,14 @@
 
 A static site, Dutch first (plus a short English page at `/en/`), that
 presents the platform for the Dutch market and links to the live public demo.
-Seller: Freshminds (public company details from freshminds.nl).
+Seller: FreshMinds (public company details from freshminds.nl).
 
 - `build.py`: generates `dist/` from the page functions in the file itself.
   Plain Python, no dependencies.
 - `src/assets/`: stylesheet, favicon, screenshots (WebP), the social preview
-  image `og.png` and the Inter font (SIL Open Font License, see
-  `fonts/LICENSE-Inter.txt`).
+  image `og.png`, the FreshMinds logo and the Poppins font (SIL Open Font
+  License, see `fonts/LICENSE-Poppins.txt`). The look follows freshminds.nl:
+  Poppins, blue `#2f45c2`, black, lavender `#d1d1ff`, one large rounded corner.
 - `deploy.sh`: builds and installs the site on the relay VM in
   `/srv/eusdp-site`. Needs the relay admin SSH key.
 - `edge/Caddyfile.excerpt`: the edge Caddy config for the site and the

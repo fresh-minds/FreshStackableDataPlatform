@@ -1,0 +1,4 @@
+Poppins (poppins-*.woff2, latin and latin-ext subsets, weights 300/400/600/700)
+Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)
+Licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org
+Subsets as published by Fontsource (@fontsource/poppins 5.2.5).
