@@ -87,9 +87,11 @@ the UI entry points (`/ui`, `/ui/`, `/ui/login[/]`, `/sso/key/generate`,
 
 - It checks the `_portal` cookie against the portal oauth2-proxy.
 - It creates or updates a LiteLLM internal user through the admin API (master
-  key). `user_id` and `user_email` are the Keycloak email. Keycloak role
-  `platform_admin` → `proxy_admin`, everyone else → `internal_user`, and the
-  role is re-synced at each login.
+  key). `user_id` and `user_email` are the Keycloak email. Every portal user
+  becomes `proxy_admin` (`DEFAULT_USER_ROLE` in `sso-bridge.yaml`, a
+  deliberate choice for a small trusted team, confirmed 2026-12-18); set it
+  to `internal_user` to keep admin rights for Keycloak `platform_admin`
+  (`ADMIN_ROLES`) only. The role is re-synced at each login.
 - It logs in through `/v2/login` with a password derived from `BRIDGE_SECRET`
   and sets the UI's `token` cookie.
 
@@ -112,6 +114,16 @@ small page. That page gets a NextAuth CSRF token and posts to
 `/auth/sign-in?password=1` shows Langfuse's own page, for the local `admin`
 user. If a sign-in fails (`?error=`), the page stops and offers a retry link
 instead of looping.
+
+Every new Langfuse user becomes OWNER of the organisation `odap` and the
+project `odap-ai` (`LANGFUSE_DEFAULT_ORG_ROLE` / `LANGFUSE_DEFAULT_PROJECT_ROLE`
+in `23-langfuse/langfuse.yaml`), the same deliberate choice as for LiteLLM.
+Self sign-up is not disabled, but the public host is only reachable after the
+platform sign-in (the shared `demo` account is refused at the edge). LiteLLM
+sends every call to this project (`success_callback`/`failure_callback`
+`langfuse`, keys in secret `litellm`). Langfuse's Next.js server listens on
+the pod address, so `kubectl port-forward` to it fails: test from inside the
+cluster (for example from the LiteLLM pod).
 
 ## Portal image (`portal-patch/`)
 

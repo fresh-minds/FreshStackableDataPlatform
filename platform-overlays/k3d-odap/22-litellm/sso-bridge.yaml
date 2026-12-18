@@ -1,7 +1,7 @@
 # LiteLLM SSO bridge: turns the portal's Keycloak session (_portal cookie,
 # scoped to .eu-sovereigndataplatform.com) into a LiteLLM UI session, so
 # people who opened the portal don't log in to LiteLLM again. All portal users
-# default to LiteLLM proxy_admin (DEFAULT_USER_ROLE).
+# default to LiteLLM proxy_admin (DEFAULT_USER_ROLE, deliberate; see README).
 # See sso-bridge/app/app.py.
 #
 # The ingress (ingress.yaml, litellm-public) routes only the UI entry points
