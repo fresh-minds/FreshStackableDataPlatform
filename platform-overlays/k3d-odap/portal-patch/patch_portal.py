@@ -3,7 +3,8 @@
 +New shortcut, and homepage tiles to the live ODAP Portal static bundle, and
 removes the Trino tile, the Multica/Nanitics pages, the business personas and
 Power BI, points /access-request/ at the data-product request page of
-om-access-bridge, and adds /semantic-layer/ (the DFU ontology and metrics page)."""
+om-access-bridge, adds /semantic-layer/ (the DFU ontology and metrics page),
+and removes the UWV branding left over from the original project."""
 
 import json
 import os
@@ -476,6 +477,55 @@ idx_txt = idx_path.read_text(encoding="utf-8")
 assert idx_txt.count(AR_TILE) == 1, "Data access tile not found once on the homepage"
 idx_path.write_text(idx_txt.replace(AR_TILE, AR_TILE + SEM_TILE), encoding="utf-8")
 print(f"Semantic layer: /semantic-layer/ embeds {SEM_URL}; homepage tile.")
+
+# 9. Public demo (2026-12-18): the portal is now open to anyone through the
+#    demo/demo account linked from the marketing site, so the UWV branding
+#    left over from the original UWV project goes. UWV is a real government
+#    agency; a commercial demo must not carry its name or logo.
+BRAND = "EU Sovereign Data Platform"
+DEBRAND = [
+    ('class="rail-brand-mark">UWV</span>', 'class="rail-brand-mark">EU</span>'),
+    ("github.com/UWV/UDP_Stackable", "github.com/fresh-minds/FreshStackableDataPlatform"),
+    ('"UWV-medewerker"', '"Gebruiker"'),
+    ("voor het UWV Reference Data &amp; Analytics Platform", f"voor het {BRAND}"),
+    ("UWV Reference Data &amp; Analytics Platform", BRAND),
+    ("UWV Reference Data- &amp; Analyseplatform", BRAND),
+    ("UWV-zijde", "bron-zijde"),
+    ("UWV SRE-team", "SRE-team"),
+    ("Realm uwv", "Realm odap"),
+    ("realm <code>uwv</code>", "realm <code>odap</code>"),
+    ("uwv.xyz.event", "odap.xyz.event"),
+    ("uwv.&lt;", "odap.&lt;"),
+    ('"> uwv</span>', '"> odap</span>'),
+    (" · ODAP Portal v2 (mockup)", f" · {BRAND}"),
+    ("ODAP Portal v2 (mockup)", BRAND),
+    ("<title>ODAP Portal</title>", f"<title>{BRAND}</title>"),
+]
+debranded = 0
+for path in [*ROOT.rglob("*.html"), *ROOT.rglob("*.js"), *ROOT.rglob("*.svg")]:
+    txt = path.read_text(encoding="utf-8")
+    orig = txt
+    for old, new in DEBRAND:
+        txt = txt.replace(old, new)
+    if txt != orig:
+        path.write_text(txt, encoding="utf-8")
+        debranded += 1
+left = [str(path.relative_to(ROOT)) for path in [*ROOT.rglob("*.html"), *ROOT.rglob("*.js"), *ROOT.rglob("*.svg")]
+        if re.search(r"\bUWV\b", path.read_text(encoding="utf-8"))]
+assert not left, f"UWV still on: {left[:5]}"
+print(f"Public demo: removed the UWV branding from {debranded} files.")
+
+# NiFi and Kafka are not deployed on this platform: their tiles only led to an
+# "cannot be embedded" page. Drop the tiles; old links go to the homepage.
+idx_txt = idx_path.read_text(encoding="utf-8")
+for svc in ("nifi", "kafka"):
+    idx_txt, n = re.subn(r'<a class="v2-tile" href="/embed/%s/".*?</a>' % svc, "", idx_txt, flags=re.S)
+    assert n == 1, f"expected one {svc} tile on the homepage, found {n}"
+    for d in (f"embed/{svc}", f"go/{svc}"):
+        (ROOT / d).mkdir(parents=True, exist_ok=True)
+        (ROOT / d / "index.html").write_text(REDIRECT.format(to="/", label="Naar het portaal"), encoding="utf-8")
+idx_path.write_text(idx_txt, encoding="utf-8")
+print("Removed the NiFi and Kafka tiles (not deployed).")
 
 print(f"Removed business personas and Power BI ({pbi_count} pages had Power BI links).")
 

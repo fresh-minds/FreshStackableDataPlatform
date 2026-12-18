@@ -40,7 +40,8 @@ Browser / ODAP Portal (/embed/{nao,litellm,langfuse}/)
 | `21-nao/` | `nao` analytics chat server (`getnao/nao:0.4.11`), dedicated Postgres, `oauth2-proxy`, ingresses, and seeded Trino + LiteLLM context (`context/nao_config.yaml`, `context/RULES.md`). |
 | `22-litellm/` | LiteLLM proxy + Admin UI (`/ui`), dedicated Postgres, `Service/ollama` endpoint bridge to GPU `odap-ollama`, `oauth2-proxy`, and ingresses. |
 | `23-langfuse/` | Full Langfuse v3 stack (`langfuse-web`, `langfuse-worker`, Postgres, ClickHouse, Redis, MinIO S3 event/media storage, native Keycloak OIDC). |
-| `portal-patch/` | Non-destructive multi-stage Docker build on top of `odap/portal:public-20261020-no-recents` adding `/embed/{nao,litellm,langfuse}/`, sidebar **AI & Agents** section, `+ New → Ask nao`, and homepage tiles; removes the Trino tile (`/go/trino/` → Superset), the Multica/Nanitics pages, the six business personas (handbooks, Academy tracks, `/me` data) and Power BI (`/embed/powerbi/` → Superset); `/access-request/` embeds the data-product request page of om-access-bridge, with a homepage tile *Data access*; `/semantic-layer/` embeds the DFU semantic layer page (`/dfu-semantic/`, served by the DFU docs server), with a homepage tile *Semantic layer*. Live tag: `odap/portal:public-20261217-semantic-layer`. |
+| `portal-patch/` | Non-destructive multi-stage Docker build on top of `odap/portal:public-20261020-no-recents` adding `/embed/{nao,litellm,langfuse}/`, sidebar **AI & Agents** section, `+ New → Ask nao`, and homepage tiles; removes the Trino tile (`/go/trino/` → Superset), the Multica/Nanitics pages, the six business personas (handbooks, Academy tracks, `/me` data) and Power BI (`/embed/powerbi/` → Superset); `/access-request/` embeds the data-product request page of om-access-bridge, with a homepage tile *Data access*; `/semantic-layer/` embeds the DFU semantic layer page (`/dfu-semantic/`, served by the DFU docs server), with a homepage tile *Semantic layer*; replaces the UWV branding with *EU Sovereign Data Platform* and drops the NiFi and Kafka tiles (not deployed). Live tag: `odap/portal:public-20261218-public-demo`. |
+| `public-demo/` | One-click sign-in of the shared public demo account (see *Public demo* below). |
 | `coredns/pin-upstreams.sh` | Pins CoreDNS to fixed public resolvers (see below). |
 
 ## Re-apply Commands
@@ -115,10 +116,41 @@ instead of looping.
 ## Portal image (`portal-patch/`)
 
 ```bash
-docker build -t odap/portal:public-20261217-semantic-layer platform-overlays/k3d-odap/portal-patch
-k3d image import odap/portal:public-20261217-semantic-layer -c odap-platform
-kubectl -n odap-platform set image deploy/portal portal-web=odap/portal:public-20261217-semantic-layer
+docker build -t odap/portal:public-20261218-public-demo platform-overlays/k3d-odap/portal-patch
+k3d image import odap/portal:public-20261218-public-demo -c odap-platform
+kubectl -n odap-platform set image deploy/portal portal-web=odap/portal:public-20261218-public-demo
 ```
+
+## Public demo (`public-demo/`, 2026-12-18)
+
+The marketing site https://eu-sovereigndataplatform.com (source: `website/`)
+has a button *Open de live demo* that signs visitors in as the shared
+account `demo` / `demo` in one click:
+
+1. The button links to `https://platform.eu-sovereigndataplatform.com/demo-login`.
+   The edge Caddy sets the cookie `odap_demo=1` (2 minutes) and redirects to `/`.
+2. The portal sends the browser to the Keycloak login page. There, the
+   script from `public-demo/keycloak-demo-autologin.yaml` sees the cookie,
+   deletes it and submits demo/demo. Without the cookie nothing happens.
+
+Because everyone shares the account, the edge Caddy refuses `demo` (a 403
+page with a contact link) for notebooks (`/jupyter`), CSV upload, writes to
+the access-request API, OpenSearch Dashboards, the MinIO console, the Spark
+UI, LiteLLM and Langfuse. The rules are in `website/edge/Caddyfile.excerpt`;
+the live file is `/etc/caddy/Caddyfile.odap` on the relay VM. The user name
+comes from the portal oauth2-proxy (`X-Auth-Request-Preferred-Username`), so a
+client cannot override it.
+
+Done by hand on the live cluster (not in code):
+
+- Keycloak realm `odap`: user `demo` has password `demo` and only the realm
+  role `platform_reader` (`default-roles-odap` removed, so no account console
+  roles). Setting the password needs a temporary, weaker password policy.
+- OpenMetadata: `demo` has the role ReadOnly; `ReadOnlyPolicy` also denies
+  `CreateTask`, so demo cannot file tasks or requests.
+- What demo gets: Superset Reader, Airflow Viewer, OpenMetadata read-only,
+  Grafana viewer, nao, the semantic layer and dbt docs. nao chat history is
+  shared by all demo visitors.
 
 ## Pinned CoreDNS upstreams (`coredns/pin-upstreams.sh`)
 

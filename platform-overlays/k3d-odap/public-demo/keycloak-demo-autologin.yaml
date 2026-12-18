@@ -1,0 +1,38 @@
+# One-click demo login (2026-12-18). The marketing site links to
+# https://platform.eu-sovereigndataplatform.com/demo-login; the edge Caddy
+# answers that with a short-lived cookie `odap_demo=1` on
+# .eu-sovereigndataplatform.com and sends the browser into the normal portal
+# sign-in. On the Keycloak login page this script sees the cookie, deletes it
+# (one attempt only, so no loop) and submits the public demo account
+# demo / demo. Without the cookie the page is unchanged.
+#
+# Only the two public login-page paths are matched (Exact), the rest of
+# keycloak.eu-sovereigndataplatform.com stays on ingress keycloak-public. The
+# snippet repeats keycloak-public's header handling and injects the script
+# with sub_filter (uncompressed upstream response needed: Accept-Encoding "").
+# Keep the script free of single quotes and dollar signs (nginx string).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: keycloak-public-demo-autologin
+  namespace: odap-auth
+  labels: {app.kubernetes.io/part-of: public-demo}
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-buffer-size: 16k
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      proxy_hide_header X-Frame-Options;
+      proxy_hide_header Content-Security-Policy;
+      add_header Content-Security-Policy "frame-ancestors 'self' https://platform.eu-sovereigndataplatform.com https://platform.example.com https://platform.example.com" always;
+      proxy_set_header Accept-Encoding "";
+      sub_filter_once on;
+      sub_filter '</body>' '<script>(function(){if((" "+document.cookie+";").indexOf(" odap_demo=1;")<0)return;document.cookie="odap_demo=; Domain=.eu-sovereigndataplatform.com; Path=/; Max-Age=0; Secure; SameSite=Lax";var f=document.getElementById("kc-form-login"),u=document.getElementById("username"),p=document.getElementById("password");if(!f||!u||!p)return;u.value="demo";p.value="demo";f.submit();})();</script></body>';
+spec:
+  ingressClassName: nginx
+  tls:
+    - {hosts: [keycloak.eu-sovereigndataplatform.com], secretName: keycloak-public-tls}
+  rules:
+    - host: keycloak.eu-sovereigndataplatform.com
+      http:
+        paths:
+          - {path: /realms/odap/protocol/openid-connect/auth, pathType: Exact, backend: {service: {name: keycloak, port: {name: http}}}}
+          - {path: /realms/odap/login-actions/authenticate, pathType: Exact, backend: {service: {name: keycloak, port: {name: http}}}}

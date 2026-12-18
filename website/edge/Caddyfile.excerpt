@@ -1,0 +1,148 @@
+# Excerpt of the edge Caddy config for the public demo and the marketing site.
+# The live file is /etc/caddy/Caddyfile.odap on the relay VM (imported by
+# /etc/caddy/Caddyfile, Caddy binary /opt/caddy/caddy with the rate_limit
+# plugin). Shared snippets it relies on (odap_access_log, odap_tls,
+# odap_upstream, odap_signin) are defined there and are not repeated here.
+# Change the live file, validate, reload:
+#   sudo /opt/caddy/caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile
+#   sudo systemctl reload caddy
+# The demo refusal (odap_demo_block_all) is also imported by the opensearch,
+# minio-console, spark, litellm and langfuse hosts.
+
+# Public demo (2026-12-18): the marketing site eu-sovereigndataplatform.com
+# links to platform.../demo-login, which signs the visitor in as the shared
+# account demo/demo in one click (a script on the Keycloak login page, see
+# FreshStackable platform-overlays/k3d-odap/public-demo/). Because everyone
+# shares that account, the demo user is refused where it could run code, read
+# logs, see other users' AI prompts, create API keys or upload data.
+# odap_signin_guard = odap_signin that also passes the signed-in user name on
+# (X-Auth-Request-Preferred-Username from the portal oauth2-proxy).
+(odap_signin_guard) {
+    vars odap_return_uri {uri}
+    forward_auth https://127.0.0.1:18443 {
+        uri /oauth2/auth
+        copy_headers X-Auth-Request-Preferred-Username
+        header_up Host platform.eu-sovereigndataplatform.com
+        transport http {
+            tls_trust_pool file /etc/caddy/odap-local-ca.crt
+            tls_server_name platform.eu-sovereigndataplatform.com
+        }
+        @unauthorized status 401
+        handle_response @unauthorized {
+            reverse_proxy https://127.0.0.1:18443 {
+                method GET
+                rewrite /oauth2/start
+                header_up Host platform.eu-sovereigndataplatform.com
+                header_up X-Auth-Request-Redirect https://{http.request.host}{vars.odap_return_uri}
+                transport http {
+                    tls_trust_pool file /etc/caddy/odap-local-ca.crt
+                    tls_server_name platform.eu-sovereigndataplatform.com
+                }
+            }
+        }
+    }
+}
+(odap_demo_refusal) {
+    header Content-Type "text/html; charset=utf-8"
+    header Cache-Control no-store
+    respond <<HTML
+    <!DOCTYPE html>
+    <html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Niet beschikbaar in de publieke demo</title>
+    <style>body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f7f6f1;color:#17181c;display:grid;place-items:center;min-height:100vh}
+    main{max-width:560px;padding:32px;background:#fff;border:1px solid #e3e1d8;border-radius:16px;margin:24px}
+    h1{font-size:22px;margin:0 0 8px}a{color:#b4530f}p{margin:8px 0}.en{color:#5d5f68;font-size:14px;border-top:1px solid #eee;padding-top:12px;margin-top:16px}</style></head>
+    <body><main><h1>Niet beschikbaar in de publieke demo</h1>
+    <p>Het demo-account wordt door iedereen gedeeld. Onderdelen waarmee je code uitvoert, logbestanden of AI-sleutels ziet, of gegevens uploadt, zijn daarom alleen beschikbaar met een eigen account.</p>
+    <p>Wil je dit onderdeel zien? Vraag een begeleide demo aan via <a href="mailto:hello@freshminds.nl?subject=Demo%20EU%20Sovereign%20Data%20Platform">hello@freshminds.nl</a>.</p>
+    <p><a href="https://platform.eu-sovereigndataplatform.com/">Terug naar het portaal</a> &middot; <a href="https://eu-sovereigndataplatform.com/demo/">Over de demo</a></p>
+    <p class="en">This part is not available with the shared public demo account. Ask for a guided demo at hello@freshminds.nl.</p>
+    </main></body></html>
+    HTML 403
+}
+# Refuse the demo user on a whole host (use after odap_signin_guard).
+(odap_demo_block_all) {
+    @odap_demo header X-Auth-Request-Preferred-Username demo
+    route @odap_demo {
+        import odap_demo_refusal
+    }
+}
+
+platform.eu-sovereigndataplatform.com {
+    import odap_access_log
+    import odap_tls
+    # One-click public demo: mark the browser for the Keycloak auto-login
+    # script (2 minutes, one attempt), then enter the normal portal sign-in.
+    handle /demo-login {
+        header Set-Cookie "odap_demo=1; Domain=.eu-sovereigndataplatform.com; Path=/; Max-Age=120; Secure; SameSite=Lax"
+        redir * / 302
+    }
+    handle /airflow/odap-sso {
+        import odap_signin
+        header Set-Cookie "_odap_airflow_return=1; Path=/airflow; Max-Age=120; Secure; HttpOnly; SameSite=Lax"
+        redir * /airflow/auth/login/keycloak 302
+    }
+    @airflow_return {
+        path /airflow /airflow/
+        header Cookie *_odap_airflow_return=1*
+    }
+    handle @airflow_return {
+        import odap_signin
+        header Set-Cookie "_odap_airflow_return=; Path=/airflow; Max-Age=0; Secure; HttpOnly; SameSite=Lax"
+        redir * /embed/airflow/ 302
+    }
+    handle /oauth2/* {
+        import odap_upstream
+    }
+    handle {
+        import odap_signin_guard
+        # Demo user: no notebooks (code execution), no CSV upload, and the
+        # access-request page is read-only (no requests to the data owners).
+        @demo_refused {
+            header X-Auth-Request-Preferred-Username demo
+            path /jupyter /jupyter/* /csv-upload /csv-upload/*
+        }
+        @demo_write {
+            header X-Auth-Request-Preferred-Username demo
+            path /access-request-api/*
+            not method GET HEAD OPTIONS
+        }
+        route @demo_refused {
+            import odap_demo_refusal
+        }
+        route @demo_write {
+            import odap_demo_refusal
+        }
+        import odap_upstream
+    }
+}
+
+# installed by website/deploy.sh. Served here, not from the cluster, so it
+# stays up when the demo cluster is down. Public: no sign-in, no cookies.
+www.eu-sovereigndataplatform.com {
+    import odap_access_log
+    import odap_tls
+    redir https://eu-sovereigndataplatform.com{uri} 301
+}
+eu-sovereigndataplatform.com {
+    import odap_access_log
+    import odap_tls
+    redir /demo-login https://platform.eu-sovereigndataplatform.com/demo-login 302
+    root * /srv/eusdp-site
+    encode zstd gzip
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()"
+        Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        -Server
+    }
+    @assets path /assets/*
+    header @assets Cache-Control "public, max-age=86400"
+    file_server
+    handle_errors 404 {
+        rewrite * /404.html
+        file_server
+    }
+}
