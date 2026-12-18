@@ -37,9 +37,10 @@ COMPANY = {
     "site": "https://freshminds.nl/",
 }
 MAIL_DEMO = f"mailto:{COMPANY['email']}?subject=Gesprek%20over%20het%20EU%20Sovereign%20Data%20Platform"
+MCP_URL = PORTAL + "/mcp"
 
 NAV = [("/platform/", "Platform"), ("/soevereiniteit/", "Soevereiniteit"),
-       ("/demo/", "Live demo"), ("/aanpak/", "Aanpak"), ("/contact/", "Contact")]
+       ("/demo/", "Live demo"), ("/ai/", "AI-koppeling"), ("/aanpak/", "Aanpak"), ("/contact/", "Contact")]
 
 LOGO = '<img class="logo" src="/assets/img/freshminds.png" alt="" width="44" height="44">'
 
@@ -58,6 +59,10 @@ def icon(name: str) -> str:
         "exit": '<path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5"/><path d="M10 16l4-4-4-4M14 12H3"/>',
         "server": '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
         "eye": '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+        "search": '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+        "graph": '<circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M7.3 11 16.7 6M7.3 13l9.4 5"/>',
+        "code": '<path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 4l-4 16"/>',
+        "box": '<path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/>',
     }
     return (f'<span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
             f'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{paths[name]}</svg></span>')
@@ -74,6 +79,20 @@ def demo_buttons(primary_label: str = "Open de live demo") -> str:
             f'<a class="btn btn-ghost" href="{MAIL_DEMO}">Plan een gesprek</a></div>'
             '<p class="creds">Je logt automatisch in met het openbare demo-account '
             '<span class="cred">demo</span> / <span class="cred">demo</span></p>')
+
+
+def chat_example() -> str:
+    """A real exchange with the MCP server on the demo data (query_metrics, quarter 2026-Q2)."""
+    rows = [("Nederland", "133,6"), ("Estland", "119,9"), ("IJsland", "118,9")]
+    trs = "".join(f"<tr><td>{c}</td><td>{v}</td></tr>" for c, v in rows)
+    return f"""<figure class="chat" aria-label="Voorbeeld van een gesprek met een AI-assistent via MCP">
+  <p class="q">Welk Europees land heeft de meeste open-source ontwikkelaars per 1000 inwoners?</p>
+  <p class="tool">query_metrics · developers_per_1000_inhabitants per land<br>uitgevoerd in Trino als <b>demo</b> · 0,7 s</p>
+  <div class="table-wrap"><table><thead><tr><th scope=col>Land</th><th scope=col>Per 1000 inwoners</th></tr></thead><tbody>{trs}</tbody></table></div>
+  <p class="a">Nederland, met ongeveer 134 ontwikkelaars per 1000 inwoners in het tweede kwartaal van 2026, gevolgd door Estland en IJsland.
+  Dit is een momentopname van het laatste kwartaal, met de vaste definitie uit de semantische laag.</p>
+  <figcaption class="small muted">Echte uitkomst op de demodata (GitHub Innovation Graph).</figcaption>
+ </figure>"""
 
 
 def layout(path: str, title: str, description: str, body: str, lang: str = "nl") -> str:
@@ -124,7 +143,7 @@ def layout(path: str, title: str, description: str, body: str, lang: str = "nl")
  <div class="footer-grid">
   <div><a class="brand" href="/">{LOGO}<span>{BRAND}</span></a>
    <p class="small muted mt-s">Een compleet data- en AI-platform op open source, in Europa en onder eigen regie. Een propositie van <a href="{c['site']}">{c['name']}</a>.</p></div>
-  <div><h3>Platform</h3><ul><li><a href="/platform/">Onderdelen</a></li><li><a href="/soevereiniteit/">Soevereiniteit &amp; compliance</a></li><li><a href="/aanpak/">Aanpak</a></li><li><a href="/demo/">Live demo</a></li></ul></div>
+  <div><h3>Platform</h3><ul><li><a href="/platform/">Onderdelen</a></li><li><a href="/soevereiniteit/">Soevereiniteit &amp; compliance</a></li><li><a href="/aanpak/">Aanpak</a></li><li><a href="/demo/">Live demo</a></li><li><a href="/ai/">AI-koppeling (MCP)</a></li></ul></div>
   <div><h3>Over</h3><ul><li><a href="/contact/">Contact</a></li><li><a href="/privacy/">Privacyverklaring</a></li><li><a href="/en/" lang="en">English</a></li></ul></div>
   <div><h3>Contact</h3><ul><li><a href="mailto:{c['email']}">{c['email']}</a></li><li><a href="tel:{c['phone_href']}">{c['phone']}</a></li><li>{c['street']}, {c['city']}</li></ul></div>
  </div>
@@ -196,6 +215,20 @@ def home() -> str:
    <li>De AI-assistent gebruikt dezelfde definities, zodat antwoorden kloppen met je dashboards</li>
   </ul></div>
  {shot("semantic.webp", "De semantische laag: een conceptgraaf van de ontologie met kwartaalobservaties en entiteiten")}
+</div></section>
+
+<section class="lavender"><div class="wrap split">
+ <div><span class="eyebrow">AI-koppeling (MCP)</span>
+  <h2>Je eigen AI-assistent aan je data, met jouw rechten</h2>
+  <p class="lead">Koppel Claude, ChatGPT, Copilot in VS Code of een andere assistent via de open standaard MCP.
+  Hij zoekt in de catalogus, rekent met de vaste KPI-definities en vraagt data op, altijd als jij.</p>
+  <ul class="checks">
+   <li>Inloggen via de eigen inlogdienst van het platform; de AI krijgt je wachtwoord nooit</li>
+   <li>Elke query draait als jij: de toegangsregels gelden per tabel en kolom, ook voor de AI</li>
+   <li>Alleen lezen, met limieten, en elke aanroep wordt vastgelegd</li>
+  </ul>
+  <div class="actions"><a class="btn btn-primary" href="/ai/">Zo koppel je je assistent <span aria-hidden="true">→</span></a></div></div>
+ {chat_example()}
 </div></section>
 
 <section><div class="wrap split rev">
@@ -377,6 +410,7 @@ def demo() -> str:
    <li><b>Het account is gedeeld.</b> Iedereen logt in als <span class="cred">demo</span>. Andere bezoekers kunnen zien wat je in de AI-chat vraagt: vul geen persoonsgegevens of vertrouwelijke informatie in.</li>
    <li><b>Alleen lezen.</b> Je kunt alles bekijken en query's uitvoeren, maar niets wijzigen, starten of verwijderen.</li>
    <li><b>Niet alles is open.</b> Notebooks (code uitvoeren), uploads, logbestanden, objectopslag, de AI-gateway en LLM-tracing zijn niet beschikbaar met het gedeelde account. Die laten we graag zien in een begeleide demo.</li>
+   <li><b>Je eigen AI-assistent.</b> Koppel Claude, ChatGPT of VS Code aan de demo via MCP. Zie <a href="/ai/">AI-koppeling</a>.</li>
    <li><b>Beschikbaarheid.</b> De demo is soms even niet bereikbaar, bijvoorbeeld tijdens onderhoud.</li>
   </ul></div>
  {shot("superset.webp", "Het Superset-dashboard Open Source Usage in Europe in de demo")}
@@ -486,6 +520,9 @@ def privacy() -> str:
   daarnaast één cookie (<code>odap_demo</code>) dat na twee minuten vervalt en alleen dient om je automatisch in te loggen.</li>
   <li><b>Logboeken.</b> De demo registreert aanmeldingen en technische gegevens (zoals hierboven) voor beveiliging en beheer.</li>
   <li><b>AI-assistent.</b> De AI-assistent gebruikt een taalmodel dat binnen het platform draait; je vragen gaan niet naar een externe AI-dienst.</li>
+  <li><b>AI-koppeling (MCP).</b> Koppel je een eigen AI-assistent (zoals Claude of ChatGPT), dan registreert die zich bij de inlogdienst van het platform en
+  logt hij namens jou in, na jouw toestemming. We leggen elke aanroep vast (account, AI-client, gebruikte functie en query) voor beveiliging en beheer.
+  De antwoorden die het platform geeft, gaan naar de AI-dienst die jij koppelt; wat die ermee doet, valt onder de voorwaarden van die dienst.</li>
  </ul>
 
  <h2>Contact per e-mail</h2>
@@ -521,8 +558,132 @@ def english() -> str:
   <div class="card">{icon("spark")}<h3>AI on your own data</h3><p>A natural-language assistant that answers with SQL on your platform, using local or European language models, with full tracing.</p></div>
   <div class="card">{icon("exit")}<h3>Sovereign by design</h3><p>Runs on any Kubernetes, on premises or with a European cloud provider. Open formats, open licences, everything as code.</p></div>
  </div>
+ <div class="note mt-m"><h3>Connect your own AI assistant (MCP)</h3>
+  <p>Claude, ChatGPT, Copilot in VS Code and other MCP clients can work with the platform through its MCP server, as the signed-in person:
+  same access policies, same metric definitions, read-only and audited. Add the server URL <code>{MCP_URL}</code> to your assistant and sign in
+  (demo account: demo / demo). Setup per assistant: <a href="/ai/">AI-koppeling</a> (in Dutch, with code snippets).</p></div>
  <p class="mt-m">The rest of this site is in Dutch. Questions in English are welcome at <a href="mailto:{COMPANY['email']}">{COMPANY['email']}</a>.</p>
 </div></section>
+"""
+
+
+def ai() -> str:
+    can = [
+        ("search", "Zoeken in de catalogus", "Tabellen, kolommen, begrippen en dashboards vinden, met eigenaar, classificatie en uitleg per kolom.",
+         "search_catalog · describe_table"),
+        ("chart", "Rekenen met vaste KPI's", "De metrics uit de semantische laag, met dezelfde uitkomst als het dashboard. De server weet welke cijfers "
+         "momentopnames zijn en telt die niet op over kwartalen.", "list_metrics · query_metrics"),
+        ("flow", "Herkomst en vertrouwen", "Lineage van bron tot dashboard als diagram, en een vertrouwensrapport: eigenaar, tests, documentatie, actualiteit.",
+         "get_lineage · data_trust_report"),
+        ("graph", "De taal van je domein", "Wat begrippen betekenen, hoe ze samenhangen en in welke tabellen en kolommen ze staan.",
+         "explore_ontology"),
+        ("code", "SQL, alleen lezen", "Voor vragen buiten de vaste KPI's: één leesquery per keer, met een maximum aantal rijen en een tijdslimiet.",
+         "run_sql"),
+        ("box", "Dataproducten en toegang", "Welke dataproducten er zijn, welke tabellen jij mag gebruiken en waar je toegang aanvraagt.",
+         "list_data_products · whoami"),
+    ]
+    cards = "".join(f'<div class="card">{icon(i)}<h3>{t}</h3><p>{d}</p><p class="small muted mono">{tools}</p></div>'
+                    for i, t, d, tools in can)
+    vscode = ('{\n  "servers": {\n    "eu-sovereign-data": {\n      "type": "http",\n'
+              f'      "url": "{MCP_URL}"\n    }}\n  }}\n}}')
+    cursor = ('{\n  "mcpServers": {\n    "eu-sovereign-data": {\n'
+              f'      "url": "{MCP_URL}"\n    }}\n  }}\n}}')
+    clients = [
+        ("Claude", "In claude.ai of de desktop-app: <i>Settings → Connectors → Add custom connector</i>. Plak de URL, klik op <i>Connect</i> en log in.", ""),
+        ("ChatGPT", "Met <i>developer mode</i> aan: voeg onder <i>Settings → Apps &amp; Connectors</i> een eigen connector toe met deze URL en kies OAuth.", ""),
+        ("VS Code (Copilot)", "Zet dit in <code>.vscode/mcp.json</code> en klik op <i>Start</i> boven de server:", vscode),
+        ("Claude Code", "Voeg de server toe, typ daarna <code>/mcp</code> en kies <i>Authenticate</i>:",
+         f"claude mcp add --transport http eu-sovereign-data {MCP_URL}"),
+        ("Cursor", "Zet dit in <code>~/.cursor/mcp.json</code> en log in via <i>Settings → MCP</i>:", cursor),
+        ("Andere assistenten", "Elke MCP-client met ondersteuning voor remote servers en OAuth werkt: de server publiceert zijn inloggegevens "
+         "volgens de standaard, de client registreert zichzelf.", ""),
+    ]
+    client_cards = "".join(
+        f'<div class="card"><h3>{n}</h3><p>{d}</p>' + (f'<pre class="code"><code>{c}</code></pre>' if c else "") + "</div>"
+        for n, d, c in clients)
+    questions = [
+        "Welk Europees land heeft de meeste open-source ontwikkelaars per 1000 inwoners?",
+        "Hoe groeide het aantal ontwikkelaars in de EU27 per jaar sinds 2022?",
+        "Kan ik de tabel mart_oss_country_quarter vertrouwen? Laat de herkomst zien.",
+        "Welke licenties gebruiken Europese ontwikkelaars, en verschuift dat?",
+        "Wat betekent het begrip EconomyQuarter, en waar staat het in de data?",
+        "Geef me een kwartaalbriefing over open source in Europa.",
+    ]
+    qs = "".join(f"<li>{q}</li>" for q in questions)
+    faq = [
+        ("Gaan mijn gegevens naar de AI-dienst?", "De assistent krijgt de antwoorden op zijn vragen, zoals een queryresultaat (maximaal 1.000 rijen, in de demo 200), "
+         "net als wanneer je die zelf in de chat zou plakken. Welke AI-dienst dat is, bepaal jij. Wil je dat niets je eigen omgeving verlaat, "
+         "gebruik dan een MCP-client met een lokaal of Europees taalmodel."),
+        ("Kan de AI iets wijzigen of verwijderen?", "Nee. De server voert alleen leesquery's uit, één per keer, en weigert alles wat schrijft of beheert. "
+         "Daarnaast gelden de toegangsregels van het platform, die ook voor mensen gelden."),
+        ("Ziet de AI meer dan ik?", "Nee. De server stelt elke vraag aan de query-engine als jou. Een collega zonder toegang krijgt bij dezelfde vraag "
+         "“geen toegang” met een link om toegang aan te vragen bij de eigenaar van het dataproduct."),
+        ("Hoe log ik in?", "Via de inlogdienst van het platform (Keycloak), met OAuth en PKCE. Je ziet een toestemmingsscherm en bevestigt wat de assistent mag. "
+         "De assistent krijgt een kortlevend token dat alleen voor deze server geldt; je wachtwoord ziet hij nooit."),
+        ("Werkt dit met onze eigen identiteitsomgeving?", "Ja. Keycloak koppelt aan Entra ID of een andere OIDC- of SAML-bron. Rechten, rollen en toegangsaanvragen werken "
+         "voor de AI-koppeling precies zoals in de rest van het platform."),
+        ("Wat is MCP?", "Het Model Context Protocol: een open standaard waarmee AI-assistenten met systemen en data werken, ondersteund door onder meer "
+         "Claude, ChatGPT, Visual Studio Code en Cursor. Eén koppeling, voor elke assistent die de standaard volgt."),
+    ]
+    items = "".join(f"<details><summary>{q}</summary><p>{a}</p></details>" for q, a in faq)
+    return f"""
+<section class="page-hero"><div class="wrap split">
+ <div><span class="eyebrow">AI-koppeling · Model Context Protocol</span>
+  <h1>Je eigen AI-assistent, aan je eigen data</h1>
+  <p class="lead">Het platform heeft een MCP-server: de open standaard waarmee AI-assistenten veilig met systemen werken.
+  Je assistent zoekt in de catalogus, rekent met de vaste KPI-definities en vraagt data op. Altijd als jij: met jouw rechten, alleen lezen en volledig gelogd.</p></div>
+ <div class="demo-box">
+  <span class="badge">● Live op de demo</span>
+  <dl><dt>Server-URL</dt><dd class="url">{MCP_URL}</dd><dt>Inloggen</dt><dd>demo / demo</dd></dl>
+  <a class="btn btn-primary" href="#koppelen">Koppel je assistent <span aria-hidden="true">→</span></a>
+  <p class="small muted mt-s mb-0">Met je eigen account op je eigen platform werkt het precies zo.</p>
+ </div>
+</div></section>
+
+<section class="tight"><div class="wrap">
+ <div class="section-head"><h2>Wat je assistent ermee kan</h2>
+  <p class="muted">Elf functies, zes werkterreinen. Uitkomsten komen als tabellen, diagrammen en uitleg, met de gebruikte SQL erbij.</p></div>
+ <div class="grid g3">{cards}</div>
+</div></section>
+
+<section class="dark"><div class="wrap split">
+ <div><span class="eyebrow">Governance</span><h2>Dezelfde regels voor mens en AI</h2>
+  <ul class="checks">
+   <li>Elke query draait in de query-engine als jij; de toegangsregels (Open Policy Agent) gelden per tabel en kolom</li>
+   <li>Inloggen met OAuth en PKCE via de eigen inlogdienst, met een toestemmingsscherm; tokens zijn kortlevend en alleen geldig voor deze server</li>
+   <li>Alleen lezen: schrijven, wijzigen en beheren kan niet</li>
+   <li>Limieten per persoon en per AI-client, op rijen en op rekentijd</li>
+   <li>Elke aanroep vastgelegd: wie, welke assistent, welke functie, welke query</li>
+  </ul></div>
+ <div class="note"><h3>Twee mensen, één vraag</h3>
+  <p>Vraag als <span class="cred">demo</span> naar de ontwikkelaars per land en je krijgt de cijfers. Een collega zonder toegang tot dat dataproduct
+  krijgt bij precies dezelfde vraag “geen toegang”, met een link om die aan te vragen bij de eigenaar.</p>
+  <p class="mb-0">Geen apart AI-account met brede rechten, geen kopie van de data: de AI werkt binnen de governance die je al hebt.</p></div>
+</div></section>
+
+<section class="tight" id="koppelen"><div class="wrap">
+ <div class="section-head"><h2>Koppelen in een minuut</h2>
+  <p class="muted">Server-URL: <code>{MCP_URL}</code>. Bij de eerste verbinding log je in en geef je toestemming.
+  De precieze menunamen verschillen per versie.</p></div>
+ <div class="grid g3">{client_cards}</div>
+</div></section>
+
+<section class="alt"><div class="wrap split">
+ <div><h2>Probeer deze vragen</h2>
+  <p class="lead">Op de demodata over open source in Europa. De server stuurt de assistent naar de vaste definities, dus de cijfers kloppen met het dashboard.</p>
+  <ul class="checks">{qs}</ul></div>
+ {chat_example()}
+</div></section>
+
+<section><div class="wrap">
+ <div class="section-head"><h2>Veelgestelde vragen</h2></div>
+ <div class="faq prose">{items}</div>
+</div></section>
+
+<section><div class="wrap"><div class="cta-band">
+ <div><h2>Jouw data, jouw AI-assistent</h2><p>We laten graag zien hoe dit werkt met je eigen bronnen, rechten en identiteitsomgeving.</p></div>
+ <div class="actions"><a class="btn btn-light" href="{MAIL_DEMO}">Plan een gesprek</a><a class="btn btn-outline-light" href="{DEMO_LOGIN}">Open de demo</a></div>
+</div></div></section>
 """
 
 
@@ -540,6 +701,7 @@ PAGES = [
     ("/platform/", "platform/index.html", "Platform", "Alle onderdelen van het platform: Airflow, dbt, Trino, Delta Lake, OpenMetadata, Superset, JupyterHub, Keycloak, Open Policy Agent en een AI-assistent.", platform, "nl"),
     ("/soevereiniteit/", "soevereiniteit/index.html", "Soevereiniteit & compliance", "Jurisdictie, operationele regie en een ingebouwde exitstrategie. Hoe het platform helpt bij AVG, Cyberbeveiligingswet (NIS2), DORA, AI Act en Data Act.", sovereignty, "nl"),
     ("/demo/", "demo/index.html", "Live demo", "Probeer het platform zonder aanmelden: één klik, openbaar demo-account demo / demo, met echte open data over open source in Europa.", demo, "nl"),
+    ("/ai/", "ai/index.html", "AI-koppeling (MCP)", "Koppel Claude, ChatGPT, Copilot of een andere AI-assistent via MCP aan het platform: catalogus, vaste KPI-definities en data, met jouw rechten, alleen lezen en gelogd.", ai, "nl"),
     ("/aanpak/", "aanpak/index.html", "Aanpak", "Van pilot in zes weken naar productie en beheer, zonder lock-in. Veelgestelde vragen over kosten, hosting en beheer.", approach, "nl"),
     ("/contact/", "contact/index.html", "Contact", f"Neem contact op met {COMPANY['name']} over het {BRAND}.", contact, "nl"),
     ("/privacy/", "privacy/index.html", "Privacyverklaring", "Hoe we omgaan met gegevens op deze website en in de publieke demo. Geen cookies, geen tracking.", privacy, "nl"),

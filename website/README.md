@@ -13,7 +13,17 @@ Seller: FreshMinds (public company details from freshminds.nl).
 - `deploy.sh`: builds and installs the site on the relay VM in
   `/srv/eusdp-site`. Needs the relay admin SSH key.
 - `edge/Caddyfile.excerpt`: the edge Caddy config for the site and the
-  public demo (one-click sign-in, refusals for the shared demo account).
+  public demo (one-click sign-in, refusals for the shared demo account), and
+  the routes of the MCP server (`/mcp`, its OAuth metadata, Keycloak's
+  well-known rewrites and the client-registration rate limit).
+
+`/ai/` (*AI-koppeling*) presents the platform's MCP server
+(`platform-overlays/k3d-odap/24-mcp`, ADR-0015): what an AI assistant can do
+with it, the governance, setup per client and example questions. The chat
+example on that page and on the homepage (`chat_example()`) shows a real
+result on the demo data (quarter 2026-Q2); update it when the data changes
+much. Client setup steps name the menus of third-party apps, which change:
+check them now and then.
 
 No cookies, no analytics, no JavaScript and no external resources: the
 edge sends a strict Content-Security-Policy (`default-src 'self'`, no inline
