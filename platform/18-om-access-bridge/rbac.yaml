@@ -1,0 +1,32 @@
+# The bridge writes the Trino grants for OPA into ConfigMap opa-access-grants.
+# It may read and patch that one ConfigMap and nothing else.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: om-access-bridge
+  namespace: uwv-platform
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: om-access-bridge-grants
+  namespace: uwv-platform
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["opa-access-grants"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: om-access-bridge-grants
+  namespace: uwv-platform
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: om-access-bridge-grants
+subjects:
+  - kind: ServiceAccount
+    name: om-access-bridge
+    namespace: uwv-platform

@@ -41,7 +41,7 @@ interface Props {
   /** Mock persona for the mockup. Real impl reads from oauth2-proxy. */
   persona?:
     | 'data_engineer' | 'data_analyst' | 'data_steward'
-    | 'researcher'    | 'platform_admin';
+    | 'platform_admin';
   /** Mock user-display name. */
   userName?: string;
   /**
@@ -70,7 +70,6 @@ const PERSONAS: Record<string, { label: string; initials: string; color: string 
   data_engineer:  { label: 'Data Engineer',  initials: 'DE', color: 'var(--persona-engineer)' },
   data_analyst:   { label: 'Data Analyst',   initials: 'DA', color: 'var(--persona-analyst)' },
   data_steward:   { label: 'Data Steward',   initials: 'DS', color: 'var(--persona-steward)' },
-  researcher:     { label: 'Researcher',     initials: 'R',  color: 'var(--persona-scientist)' },
   platform_admin: { label: 'Platform Admin', initials: 'PA', color: 'var(--persona-admin)' },
 };
 const currentPersona = PERSONAS[persona] ?? PERSONAS.data_engineer;
@@ -91,7 +90,7 @@ const RAIL_ICONS: Record<string, string> = {
   observability: '<path d="M3 3v18h18"/><path d="M7 14l4-4 4 3 5-6"/>',
   // Dashboarding = 4-quadrant LayoutDashboard (Lucide). Visueel onderscheidend
   // van Observability's lijn-chart — communiceert "tegel-dashboard" zoals
-  // Power BI / Superset / Looker dat tonen.
+  // Superset dat toont.
   dashboarding:  '<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="3" height="5" x="3" y="16" rx="1"/>',
   // AI = sparkles (Lucide-style). Visueel onmiskenbaar de "AI-icon"
   // die o.a. Copilot, Notion AI en Linear gebruiken voor agents.
@@ -133,25 +132,15 @@ const RAIL_MAIN = [
       { id: 'opensearch', label: 'OpenSearch', href: '/embed/opensearch/' },
     ],
   },
-  // Dashboarding block — consumption-laag voor business-rollen. Power BI is
-  // de primary landing (Microsoft Fabric tenant SSO via gebruikers' eigen
-  // Azure-tenant); Superset blijft toegankelijk als legacy/open-source
-  // alternatief tot de migratie compleet is. Zie
-  // FreshLakehouse/docs/research/powerbi-as-bi-and-self-service-layer.md
-  // voor de migratie-roadmap.
-  { id: 'dashboarding', label: 'Dashboarding',             href: '/embed/powerbi/',
+  // Dashboarding block — consumption-laag (Superset).
+  { id: 'dashboarding', label: 'Dashboarding',             href: '/embed/superset/',
     children: [
-      { id: 'powerbi',  label: 'Power BI',  href: '/embed/powerbi/' },
       { id: 'superset', label: 'Superset',  href: '/embed/superset/' },
     ],
   },
-  // AI block — coding-agents en watcher-runtime. Beide hebben een werkende
-  // iframe-veilige UI in dit cluster. Multica is de primary landing
-  // (coding-agent coordinator); Nanitics is de Observatory voor agent-runs.
-  { id: 'ai', label: 'AI', href: '/embed/multica/',
+  // AI block — nao (natuurlijke taal → SQL op Trino).
+  { id: 'ai', label: 'AI', href: '/embed/nao/',
     children: [
-      { id: 'multica',  label: 'Multica',  href: '/embed/multica/' },
-      { id: 'nanitics', label: 'Nanitics', href: '/embed/nanitics/' },
       { id: 'nao',      label: 'nao',      href: '/embed/nao/' },
     ],
   },
@@ -203,15 +192,12 @@ const userInitial = (userName.trim().charAt(0) || '?').toUpperCase();
         var EMBED_MAP = {
           'airflow': 'airflow',
           'superset': 'superset',
-          'powerbi': 'powerbi',
           'grafana': 'grafana',
           'prometheus': 'prometheus',
           'openmetadata': 'openmetadata',
           'jupyter': 'jupyter',
           'minio-console': 'minio',
-          'multica': 'multica',
           'nao': 'nao',
-          'nanitics': 'nanitics',
           'opensearch': 'opensearch',
           'spark': 'spark'
         };
@@ -277,7 +263,9 @@ const userInitial = (userName.trim().charAt(0) || '?').toUpperCase();
       (function () {
         var host = window.location.hostname;
 
-        var CLOUD_TLDS = ['eu-sovereigndataplatform.com', 'freshstackable.com'];
+        // freshminds vóór freshstackable: suffix-match pakt de eerste hit,
+        // en *.freshminds.freshstackable.com eindigt óók op .freshstackable.com.
+        var CLOUD_TLDS = ['freshminds.freshstackable.com', 'eu-sovereigndataplatform.com', 'freshstackable.com'];
         var targetTld = null;
         for (var t = 0; t < CLOUD_TLDS.length; t++) {
           if (host === CLOUD_TLDS[t] || host.endsWith('.' + CLOUD_TLDS[t])) {
@@ -287,7 +275,10 @@ const userInitial = (userName.trim().charAt(0) || '?').toUpperCase();
         if (!targetTld) return;
 
         // Subdomains that DON'T have a public cloud counterpart.
-        var KEEP_LOCAL = ['multica', 'nanitics', 'nao'];
+        // freshminds kloont álle ingresses (scripts/freshminds-publish.sh),
+        // dus daar bestaat elk subdomein wél.
+        var KEEP_LOCAL = targetTld === 'freshminds.freshstackable.com'
+          ? [] : ['nao'];
 
         function rewriteHref(href) {
           var m = href.match(/:\/\/([a-z0-9-]+)\.uwv-platform\.local(:8443)?/);
@@ -416,22 +407,22 @@ const userInitial = (userName.trim().charAt(0) || '?').toUpperCase();
               <span class="topbarv2-item-icon" data-color="query">SQL</span>
               <span class="topbarv2-item-text"><b>SQL query</b><em>Open Superset SQLLab</em></span>
             </a>
-            <a class="topbarv2-item" href="/embed/jupyter/?path=/lab/">
+            <a class="topbarv2-item" href="/embed/jupyter/?path=/lab/" data-write-only>
               <span class="topbarv2-item-icon" data-color="notebook">NB</span>
               <span class="topbarv2-item-text"><b>Notebook</b><em>Nieuw in Jupyter</em></span>
             </a>
-            <a class="topbarv2-item" href="/embed/superset/?path=/dashboard/list/">
+            <a class="topbarv2-item" href="/embed/superset/?path=/dashboard/list/" data-write-only>
               <span class="topbarv2-item-icon" data-color="dashboard">DSH</span>
               <span class="topbarv2-item-text"><b>Dashboard</b><em>Superset chart + dashboard</em></span>
             </a>
-            <a class="topbarv2-item" href="/csv-upload/">
+            <a class="topbarv2-item" href="/csv-upload/" data-write-only>
               <span class="topbarv2-item-icon" data-color="table">CSV</span>
               <span class="topbarv2-item-text"><b>CSV upload</b><em>Bron toevoegen via MinIO</em></span>
             </a>
-            <hr class="topbarv2-sep" />
-            <a class="topbarv2-item" href="/access-request/">
+            <hr class="topbarv2-sep" data-write-only />
+            <a class="topbarv2-item" href="/access-request/" data-write-only>
               <span class="topbarv2-item-icon" data-color="admin">+A</span>
-              <span class="topbarv2-item-text"><b>Toegang aanvragen</b><em>Catalog of schema</em></span>
+              <span class="topbarv2-item-text"><b>Toegang aanvragen</b><em>Tot een data product</em></span>
             </a>
           </div>
         </div>
@@ -658,23 +649,13 @@ const userInitial = (userName.trim().charAt(0) || '?').toUpperCase();
 
       // Mirror of the Astro front-matter PERSONAS map so renderWho()
       // can compute label / initials / color for the active role.
-      // Eindgebruiker-rollen (WIA, WW, etc.) get a generic info-blue
-      // dot — they're not in the workspace-persona switcher but should
-      // still render a sensible avatar.
       type PersonaMeta = { label: string; initials: string; color: string };
       const SHELL_PERSONAS: Record<string, PersonaMeta> = {
         data_engineer:            { label: 'Data Engineer',   initials: 'DE', color: 'var(--persona-engineer)' },
         data_analyst:             { label: 'Data Analyst',    initials: 'DA', color: 'var(--persona-analyst)' },
         data_steward:             { label: 'Data Steward',    initials: 'DS', color: 'var(--persona-steward)' },
-        researcher:               { label: 'Researcher',      initials: 'R',  color: 'var(--persona-scientist)' },
         platform_admin:           { label: 'Platform Admin',  initials: 'PA', color: 'var(--persona-admin)' },
-        wia_beoordelaar:          { label: 'WIA-beoordelaar', initials: 'W',  color: 'var(--accent-info)' },
-        ww_handhaver:             { label: 'WW-handhaver',    initials: 'W',  color: 'var(--accent-info)' },
-        wajong_arbeidsdeskundige: { label: 'Wajong AD',       initials: 'WA', color: 'var(--accent-info)' },
-        crm_medewerker:           { label: 'CRM-medewerker',  initials: 'C',  color: 'var(--accent-info)' },
-        fez_analist:              { label: 'FEZ-analist',     initials: 'F',  color: 'var(--accent-info)' },
-        smz_planner:              { label: 'SMZ-planner',     initials: 'S',  color: 'var(--accent-info)' },
-        proactief_dienstverlener: { label: 'Proactief DV',    initials: 'P',  color: 'var(--accent-info)' },
+        platform_reader:          { label: 'Demo Reader',     initials: 'RO', color: 'var(--accent-info)' },
       };
       const KNOWN_ROLES = Object.keys(SHELL_PERSONAS);
 
@@ -729,6 +710,12 @@ const userInitial = (userName.trim().charAt(0) || '?').toUpperCase();
           }
           if (personaLabel) personaLabel.textContent = p.label;
         }
+
+        const isReadOnly = role === 'platform_reader';
+        document.body.dataset.readonly = isReadOnly ? 'true' : 'false';
+        document.querySelectorAll<HTMLElement>('[data-write-only]').forEach((el) => {
+          el.hidden = isReadOnly;
+        });
       }
 
       // ───────────────────────────────────────────────────
@@ -740,6 +727,8 @@ const userInitial = (userName.trim().charAt(0) || '?').toUpperCase();
         let port = ':8443';
         if (host.endsWith('.eu-sovereigndataplatform.com')) {
           tld = 'eu-sovereigndataplatform.com'; port = '';
+        } else if (host.endsWith('.freshminds.freshstackable.com')) {
+          tld = 'freshminds.freshstackable.com'; port = '';
         } else if (host.endsWith('.freshstackable.com')) {
           tld = 'freshstackable.com'; port = '';
         }

@@ -1,0 +1,137 @@
+version: 2
+# Semantic layer of the DFU demo: the business concepts and metrics behind the
+# gold marts, in dbt's MetricFlow format. `dbt parse` writes them to
+# target/semantic_manifest.json; ../../../semantic/export.sh converts that to an
+# Apache Ossie document (the vendor-neutral format) that nao and OpenMetadata use.
+#
+# The Innovation Graph counts are quarterly snapshots ("accounts active in the
+# quarter"), so they don't add up across quarters: every count measure is
+# non-additive over quarter_start_date (MetricFlow takes the last quarter).
+
+models:
+  - name: metricflow_time_spine
+    description: Day-grain calendar 2020-2030 for the semantic layer.
+    time_spine:
+      standard_granularity_column: date_day
+    columns:
+      - {name: date_day, granularity: day}
+
+semantic_models:
+  - name: country
+    description: European economy in scope (EU27, EFTA and the UK) with its 2024 population.
+    model: ref('dfu_european_countries')
+    entities:
+      - {name: country, type: primary, expr: iso2_code}
+    dimensions:
+      - {name: country_name, type: categorical}
+      - {name: region, type: categorical, description: UN geoscheme sub-region.}
+      - {name: eu_member, type: categorical, description: True for the 27 EU member states.}
+
+  - name: country_quarter_activity
+    description: Open-source activity on GitHub per European country per quarter (gold mart).
+    model: ref('mart_oss_country_quarter')
+    defaults: {agg_time_dimension: quarter_start_date}
+    entities:
+      - {name: country_quarter, type: primary, expr: "iso2_code || '-' || year_quarter"}
+      - {name: country, type: foreign, expr: iso2_code}
+    dimensions:
+      - {name: quarter_start_date, type: time, type_params: {time_granularity: quarter},
+         description: First day of the calendar quarter.}
+      - {name: year_quarter, type: categorical, description: Quarter label such as 2024-Q3.}
+    measures:
+      - &snapshot
+        name: developers
+        description: Developers with public activity in the quarter (Innovation Graph `developers`).
+        agg: sum
+        non_additive_dimension: {name: quarter_start_date, window_choice: max}
+      - {<<: *snapshot, name: repositories, description: Repositories with activity in the quarter.}
+      - {<<: *snapshot, name: organizations, description: Organisations with activity in the quarter.}
+      - {name: git_pushes, description: "Git pushes in the quarter (a flow, so it adds up over time).", agg: sum}
+      - {<<: *snapshot, name: population, expr: population_2024,
+         description: "Population on 1 January 2024 (Eurostat), repeated on every quarter row."}
+
+  - name: economy_developers
+    description: Developers of the EU27 and five large economies per quarter, for comparison (gold mart).
+    model: ref('mart_oss_europe_vs_world')
+    defaults: {agg_time_dimension: quarter_start_date}
+    entities:
+      - {name: economy_quarter, type: primary, expr: "iso2_code || '-' || year_quarter"}
+      - {name: economy, type: foreign, expr: iso2_code}
+    dimensions:
+      - {name: quarter_start_date, type: time, type_params: {time_granularity: quarter}}
+      - {name: economy_name, type: categorical, description: "EU27, US, China, India, Brazil or Japan."}
+    measures:
+      - {name: economy_developers, expr: developers, agg: sum,
+         non_additive_dimension: {name: quarter_start_date, window_choice: max},
+         description: Developers of the economy in the quarter.}
+
+  - name: license_mix_eu
+    description: EU27 pushers per license family per quarter (gold mart).
+    model: ref('mart_oss_license_mix_eu')
+    defaults: {agg_time_dimension: quarter_start_date}
+    entities:
+      - {name: license_quarter, type: primary, expr: "license_family || '-' || year_quarter"}
+    dimensions:
+      - {name: quarter_start_date, type: time, type_params: {time_granularity: quarter}}
+      - {name: license_family, type: categorical, description: "Permissive, Copyleft, Other or Unspecified."}
+    measures:
+      - {name: license_pushers, expr: pushers, agg: sum,
+         non_additive_dimension: {name: quarter_start_date, window_choice: max},
+         description: EU27 accounts that pushed to repositories with this license family.}
+
+  - name: language_trends_eu
+    description: EU27 pushers per programming language per quarter, top 10 languages (gold mart).
+    model: ref('mart_oss_language_trends_eu')
+    defaults: {agg_time_dimension: quarter_start_date}
+    entities:
+      - {name: language_quarter, type: primary, expr: "language || '-' || year_quarter"}
+    dimensions:
+      - {name: quarter_start_date, type: time, type_params: {time_granularity: quarter}}
+      - {name: language, type: categorical}
+    measures:
+      - {name: language_pushers, expr: pushers, agg: sum,
+         non_additive_dimension: {name: quarter_start_date, window_choice: max},
+         description: EU27 accounts that pushed code in this language.}
+
+metrics:
+  - name: developers
+    label: Open source developers
+    description: Developers with public GitHub activity in the quarter (glossary OpenSourceEurope.OpenSourceDeveloper).
+    type: simple
+    type_params: {measure: developers}
+  - name: eu27_developers
+    label: EU27 open source developers
+    description: Developers in the 27 EU member states.
+    type: simple
+    type_params: {measure: developers}
+    filter: "{{ Dimension('country__eu_member') }} = true"
+  - {name: repositories, label: Repositories, description: Repositories with activity in the quarter., type: simple, type_params: {measure: repositories}}
+  - {name: organizations, label: Organisations, description: Organisations with activity in the quarter., type: simple, type_params: {measure: organizations}}
+  - {name: git_pushes, label: Git pushes, description: Git pushes in the period., type: simple, type_params: {measure: git_pushes}}
+  - {name: population, label: Population (2024), description: Population on 1 January 2024., type: simple, type_params: {measure: population}}
+  - name: developers_per_1000_inhabitants
+    label: Developer density
+    description: Open source developers per 1,000 inhabitants (glossary OpenSourceEurope.DeveloperDensity).
+    type: derived
+    type_params:
+      expr: 1000 * developers / population
+      metrics: [developers, population]
+  - name: developers_yoy_growth_pct
+    label: Developer growth year over year (%)
+    description: Growth in developers versus the same quarter one year earlier.
+    type: derived
+    type_params:
+      expr: 100 * (developers - developers_prev_year) / developers_prev_year
+      metrics:
+        - {name: developers}
+        - {name: developers, offset_window: 1 year, alias: developers_prev_year}
+  - {name: economy_developers, label: Developers per economy, description: Developers of the EU27 and comparison economies, type: simple, type_params: {measure: economy_developers}}
+  - {name: license_pushers, label: Pushers per license family, description: EU27 pushers per license family (glossary OpenSourceEurope.LicenseFamily)., type: simple, type_params: {measure: license_pushers}}
+  - name: permissive_license_share
+    label: Permissive license share
+    description: Share of EU27 pushers on permissively licensed repositories (glossary OpenSourceEurope.LicenseFamily.PermissiveLicense).
+    type: ratio
+    type_params:
+      numerator: {name: license_pushers, filter: "{{ Dimension('license_quarter__license_family') }} = 'Permissive'"}
+      denominator: license_pushers
+  - {name: language_pushers, label: Pushers per language, description: EU27 pushers per programming language., type: simple, type_params: {measure: language_pushers}}

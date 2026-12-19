@@ -55,7 +55,7 @@ bootstrap: ## Installeer Helm-charts: cert-manager, MinIO, Postgres, Keycloak, S
 	bash scripts/bootstrap.sh --mode=$(MODE)
 
 .PHONY: deploy-platform
-deploy-platform: render-catalogs portal-image dbt-image jupyter-image nanitics-image multica-daemon-image ## Deploy alle platform-manifests onder platform/ (mode-aware)
+deploy-platform: render-catalogs portal-image dbt-image jupyter-image ## Deploy alle platform-manifests onder platform/ (mode-aware)
 	bash scripts/deploy-platform.sh --mode=$(MODE)
 
 .PHONY: deploy
@@ -79,43 +79,11 @@ jupyter-image: ## Build uwv-platform/jupyter-kernel:dev (JupyterLab + uwv_lab he
 	k3d image import uwv-platform/jupyter-kernel:dev -c $(CLUSTER_NAME)
 	@echo "[jupyter-image] image gebouwd + geïmporteerd (mode=$(MODE))."
 
-.PHONY: nanitics-image
-nanitics-image: ## Build uwv-platform/nanitics-observatory:dev (FastAPI + nanitics SDK + watcher). Skipped voor aks.
-	@if [ "$(MODE)" = "aks" ]; then echo "[nanitics-image] mode=aks: skip — pull from registry (TODO: aks-nanitics-publish target)"; exit 0; fi
-	bash platform/19-nanitics-observatory/build-and-load.sh
-	@echo "[nanitics-image] image gebouwd + geïmporteerd (mode=$(MODE))."
-
-.PHONY: multica-daemon-image
-multica-daemon-image: ## Build uwv-platform/multica-daemon:dev (multica CLI + Codex bound to Foundry). Skipped voor aks.
-	@if [ "$(MODE)" = "aks" ]; then echo "[multica-daemon-image] mode=aks: skip — pull from registry (TODO: aks-multica-daemon-publish target)"; exit 0; fi
-	bash platform/20-multica-daemon/build-and-load.sh
-	@echo "[multica-daemon-image] image gebouwd + geïmporteerd (mode=$(MODE))."
-
-.PHONY: multica-bootstrap
-multica-bootstrap: ## Na een Multica-reset: workspace + labels seeden, watcher configmap bijwerken, watcher rollen. Idempotent.
-	bash scripts/multica-bootstrap.sh $(MULTICA_BOOTSTRAP_ARGS)
-
 .PHONY: portal-publish-dbt-docs
 portal-publish-dbt-docs: dbt-docs-offline portal-image ## Genereer dbt-docs → bake in portal-image → rollout (k3d)
 	kubectl -n uwv-platform rollout restart deploy/portal
 	kubectl -n uwv-platform rollout status  deploy/portal --timeout=120s
 	@echo "[portal-publish-dbt-docs] klaar — open https://platform.uwv-platform.local:8443/dbt-docs.html"
-
-.PHONY: pdf-uc11
-pdf-uc11: ## Exporteer UC-11 docs (UC-spec + walkthrough) naar PDF (Chrome headless)
-	python3 scripts/md-to-pdf.py docs/use-cases/uc11-klantreis.md
-	python3 scripts/md-to-pdf.py docs/use-cases/uc11-klantreis-walkthrough.md
-	@echo "[pdf-uc11] PDFs naast de .md-bronnen in docs/use-cases/"
-
-.PHONY: deck-uc11
-deck-uc11: ## Bouw UC-11 PowerPoint-deck (12 slides, donker UWV-amber thema)
-	@command -v node >/dev/null 2>&1 || { echo "node niet gevonden — installeer Node.js"; exit 1; }
-	@if [ ! -d /tmp/uc11-deck/node_modules/pptxgenjs ]; then \
-	  echo "[deck-uc11] eerste run — pptxgenjs installeren in /tmp/uc11-deck/"; \
-	  mkdir -p /tmp/uc11-deck && cd /tmp/uc11-deck && npm install pptxgenjs >/dev/null; \
-	fi
-	NODE_PATH=/tmp/uc11-deck/node_modules node scripts/build-uc11-deck.js
-	@echo "[deck-uc11] docs/use-cases/uc11-klantreis-deck.pptx bijgewerkt"
 
 .PHONY: render-catalogs
 render-catalogs: ## Render Trino-catalog templates op basis van platform-config.yaml
@@ -133,23 +101,12 @@ opa-bundle: opa-test ## Build OPA-bundle: sync rego + data naar platform/10-opa/
 	bash scripts/build-opa-bundle.sh
 
 .PHONY: dbt-image
-dbt-image: ## Build uwv/dbt-trino:1.9.0-uwv (incl. dbt-fabricspark) en importeer in lokale cluster. Voor aks: gebruik een registry.
+dbt-image: ## Build uwv/dbt-trino:1.9.0-uwv en importeer in lokale cluster. Voor aks: gebruik een registry.
 	@if [ "$(MODE)" = "aks" ]; then echo "[dbt-image] mode=aks: build + push naar de Azure container registry, daarna 'helm upgrade' op de Cosmos image-tag"; exit 0; fi
 	@cp infrastructure/airflow/dbt/profiles.yml dbt/profiles.yml
 	docker build -t uwv/dbt-trino:1.9.0-uwv -f infrastructure/airflow/dbt/Dockerfile dbt
 	k3d image import uwv/dbt-trino:1.9.0-uwv -c $(CLUSTER_NAME)
 	@echo "Image geïmporteerd (mode=$(MODE)). Cosmos KPO sub-pods pakken 'm bij volgende dbt-task run."
-
-.PHONY: uc11-multiplatform-secret
-uc11-multiplatform-secret: ## Maak/refresh K8s Secret uc11-multiplatform-creds vanuit secrets/local/uc11-multiplatform.env.
-	@if [ ! -f secrets/local/uc11-multiplatform.env ]; then \
-	  echo "[uc11-multiplatform-secret] secrets/local/uc11-multiplatform.env ontbreekt — kopieer template uit platform/11-airflow/uc11-multiplatform-secret.yaml en vul SP-creds in."; \
-	  exit 1; \
-	fi
-	kubectl -n uwv-platform create secret generic uc11-multiplatform-creds \
-	  --from-env-file=secrets/local/uc11-multiplatform.env \
-	  --dry-run=client -o yaml | kubectl apply -f -
-	@echo "Secret uc11-multiplatform-creds bijgewerkt in uwv-platform. fabric_dbt_gold pod leest hier de FABRIC_* env-vars uit."
 
 .PHONY: om-bridge-image
 om-bridge-image: ## Build uwv-platform/om-access-bridge:dev en importeer in k3d
@@ -181,22 +138,6 @@ deploy-om-bridge: om-bridge-image ## Deploy de OM→Keycloak access-bridge (ADR-
 	bash scripts/setup-om-bridge-keycloak.sh
 	bash scripts/setup-om-bridge-subscription.sh
 
-.PHONY: seed
-seed: ## Genereer en laad synthetische data (10k cliënten)
-	bash scripts/seed.sh
-
-.PHONY: wia-spark-demo
-wia-spark-demo: ## Run Spark bronze→silver→gold WIA demo end-to-end (workaround voor Stackable Airflow 3 execution-API bug)
-	bash scripts/wia-spark-demo.sh
-
-.PHONY: om-demo-seed
-om-demo-seed: ## Vul OpenMetadata met UC-mart tabel-entities + governance-meta voor demo (idempotent).
-	bash scripts/om-demo-seed.sh
-
-.PHONY: om-glossary-link
-om-glossary-link: ## Koppel CGM-glossary-termen aan logisch passende tables (idempotent).
-	bash scripts/om-glossary-link.sh
-
 .PHONY: om-fix-search-mapping
 om-fix-search-mapping: ## Patch OS-mappings zodat OM 1.12 Explore-UI werkt (idempotent).
 	bash scripts/om-fix-search-mapping.sh
@@ -215,23 +156,6 @@ alert-test: ## Verstuur een synthetische alert (default warning). Action: warnin
 .PHONY: alert-test-resolve
 alert-test-resolve: ## Resolveer de synthetische test-alert (verstuurt zelfde alert met endsAt in verleden)
 	bash scripts/alert-test.sh --mode=$(MODE) resolve
-
-.PHONY: e2e
-e2e: ## Run e2e test (UC-01 full flow)
-	bash tests/e2e/full-flow-uc01.sh
-
-.PHONY: e2e-uc11
-e2e-uc11: ## Run e2e test (UC-11 Integrale Klantreis) — vereist bestaand cluster
-	bash tests/e2e/uc11-flow.sh
-
-.PHONY: dbt-build-uc11
-dbt-build-uc11: ## Build alle UC-11 modellen (tag:uc11) — vereist Trino-bereik
-	cd dbt && $(DBT) deps && $(DBT) run -s tag:uc11
-	cd dbt && $(DBT) test -s tag:uc11
-
-.PHONY: test-uc11
-test-uc11: ## UC-11 smoke (rego-tests + optionele OPA-decision-calls)
-	bash tests/smoke/11-uc11-klantreis.sh
 
 .PHONY: clean
 clean: ## Verwijder de k3d-cluster
@@ -252,10 +176,10 @@ lint-rego: ## opa fmt + opa test
 	opa test opa-policies-src/
 
 .PHONY: lint-python
-lint-python: ## ruff + mypy over data-generation/ en spark-jobs/
-	ruff check data-generation/ spark-jobs/
+lint-python: ## ruff + mypy over de Airflow-DAGs en ci-scripts
+	ruff check platform/11-airflow/ ci/scripts/
 	# mypy is best-effort
-	mypy data-generation/ spark-jobs/ --ignore-missing-imports || true
+	mypy platform/11-airflow/ ci/scripts/ --ignore-missing-imports || true
 
 .PHONY: dbt-parse
 dbt-parse: ## dbt parse + compile (geen warehouse-toegang vereist)
@@ -303,6 +227,10 @@ forward: ## Start kubectl port-forwards voor UI's (zie scripts)
 .PHONY: trust-ca
 trust-ca: ## Importeer ~/.config/uwv-platform/ca/tls.crt in de macOS System Keychain (idempotent, eenmalig per machine)
 	@bash scripts/trust-ca.sh
+
+.PHONY: freshminds-publish
+freshminds-publish: ## Publiceer lokale k3d op *.freshminds.freshstackable.com via Tailscale (zie infrastructure/freshminds/)
+	@bash scripts/freshminds-publish.sh
 
 ##@ AKS (Azure)
 

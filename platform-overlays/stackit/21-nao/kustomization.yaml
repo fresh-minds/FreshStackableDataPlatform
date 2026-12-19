@@ -1,6 +1,6 @@
 # StackIT SKE overlay for platform/21-nao.
 # Hostnames + cert-manager issuer flipped to letsencrypt-prod for a real
-# public cert. Same pattern as platform-overlays/stackit/17-multica/.
+# public cert.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

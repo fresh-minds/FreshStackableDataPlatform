@@ -1,6 +1,6 @@
 """MkDocs hooks: rewrite repo-relative links to GitHub blob URLs.
 
-Veel docs (handleidingen, use-cases, ADRs) verwijzen naar repo-bestanden
+Veel docs (handleidingen, ADRs) verwijzen naar repo-bestanden
 BUITEN de docs/-tree — `../../dbt/models/...`, `../../opa-policies-src/...`,
 `../../platform/...`. Die werken in de repo (GitHub-blob preview) maar niet
 in de gerenderde docs-site. Deze hook converteert ze tijdens de build naar
@@ -26,7 +26,6 @@ INTERNAL_REWRITE: dict[str, str] = {
 # deze paden — relatief of via ../../ — worden gerewrite naar GitHub-URLs.
 EXTERNAL_REPO_ROOTS: tuple[str, ...] = (
     ".github",
-    "data-generation",
     "dbt",
     "infrastructure",
     "nifi-flows",
@@ -35,7 +34,6 @@ EXTERNAL_REPO_ROOTS: tuple[str, ...] = (
     "platform-overlays",
     "portal",
     "scripts",
-    "spark-jobs",
     "tests",
     "ci",
     "logs",
@@ -117,7 +115,7 @@ def on_page_markdown(markdown: str, *, page, config, files):  # noqa: ARG001 —
     links (intra-docs, externe URLs, ankers) blijven onveranderd.
 
     De resolutie houdt rekening met de positie van het bron-bestand: een
-    use-case in docs/use-cases/uc01.md die `../../dbt/X` schrijft, resolveert
+    handleiding in docs/handleidingen/09-data-steward.md die `../../dbt/X` schrijft, resolveert
     tot `dbt/X` (twee niveaus omhoog → repo-root → omlaag in dbt/).
     """
     # Het pad van de huidige pagina relatief aan docs/.
@@ -159,8 +157,8 @@ def on_page_markdown(markdown: str, *, page, config, files):  # noqa: ARG001 —
                 return f"]({target}index.md{title})"
 
         # Het effectieve pad relatief aan repo-root.
-        # docs-pages leven onder docs/, dus de page_dir_path is bv. "use-cases".
-        # Een link naar `../../dbt/X` resolveert dan tot `docs/use-cases/../../dbt/X`
+        # docs-pages leven onder docs/, dus de page_dir_path is bv. "handleidingen".
+        # Een link naar `../../dbt/X` resolveert dan tot `docs/handleidingen/../../dbt/X`
         # = `dbt/X`. Voor een bare relative path zoals `portal/src/...` resolveert
         # die tot `docs/portal/src/...` — dat klopt niet, want het ECHTE bedoelde
         # pad is `portal/src/...` (repo-root-relative). We handelen dit af door:

@@ -18,9 +18,10 @@ export type ItemType =
 // Service slug — must match a filename in portal/public/icons/brand/.
 export type ServiceSlug =
   | 'airflow' | 'dbt' | 'grafana' | 'hive' | 'jupyter' | 'kafka'
-  | 'keycloak' | 'minio' | 'multica' | 'nanitics' | 'nao' | 'nifi'
-  | 'opa' | 'openmetadata' | 'opensearch' | 'powerbi' | 'prometheus'
-  | 'spark' | 'superset' | 'trino';
+  | 'keycloak' | 'minio' | 'nao' | 'nifi'
+  | 'opa' | 'openmetadata' | 'opensearch' | 'prometheus'
+  | 'spark' | 'superset' | 'trino'
+  | 'access-request';
 
 export interface ExploreItem {
   type: ItemType;
@@ -58,7 +59,6 @@ export const EXPLORE: ExploreCategory[] = [
     sub:   'Dashboards, queries, notebooks',
     items: [
       { type: 'dashboard', service: 'superset', title: 'Superset', subtitle: 'Dashboards + SQLLab',          href: '/embed/superset/' },
-      { type: 'dashboard', service: 'powerbi',  title: 'Power BI', subtitle: 'Fabric SDK-embed (Entra SSO)', href: '/embed/powerbi/' },
       { type: 'notebook',  service: 'jupyter',  title: 'Jupyter',  subtitle: 'Notebooks (Trino+Delta)',      href: '/embed/jupyter/' },
       { type: 'pipeline',  service: 'dbt',      title: 'dbt-docs', subtitle: 'Lineage + tests',              href: '/embed/dbt-docs/' },
     ],
@@ -68,6 +68,7 @@ export const EXPLORE: ExploreCategory[] = [
     sub:   'Discover, lineage, policies',
     items: [
       { type: 'table', service: 'openmetadata', title: 'OpenMetadata', subtitle: 'Catalog + lineage', href: '/embed/openmetadata/' },
+      { type: 'table', service: 'access-request', title: 'Data access', subtitle: 'Request access to a data product', href: '/access-request/' },
       { type: 'table', service: 'minio',        title: 'MinIO',        subtitle: 'Object storage',    href: '/embed/minio/' },
       { type: 'table', service: 'hive',         title: 'Hive',         subtitle: 'Metastore',         href: '/embed/hive/' },
       { type: 'query', service: 'opa',          title: 'OPA',          subtitle: 'Policy engine',     href: '/embed/opa/' },
@@ -75,11 +76,9 @@ export const EXPLORE: ExploreCategory[] = [
   },
   {
     title: 'AI & Agents',
-    sub:   'Coding agents, analytics-AI, observatory',
+    sub:   'Analytics-AI',
     items: [
-      { type: 'agent', service: 'multica',  title: 'Multica',  subtitle: 'Coding agents (dev-loop)',     href: '/embed/multica/' },
       { type: 'agent', service: 'nao',      title: 'nao',      subtitle: 'Natural-language → SQL chat',  href: '/embed/nao/' },
-      { type: 'agent', service: 'nanitics', title: 'Nanitics', subtitle: 'Agent observability + traces', href: '/embed/nanitics/' },
     ],
   },
   {

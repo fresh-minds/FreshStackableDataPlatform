@@ -24,11 +24,15 @@ KC_HOST="${KC_HOST:-}"
 REALM="${REALM:-uwv}"
 
 # Per-client extra redirects + web origins. Telkens: clientId|redirectUri,...|origin,...
+# freshminds-URIs in twee smaken: poortloos (via tailscale serve :443) én
+# :8443 (rechtstreeks naar de k3d-serverlb vanaf deze machine) — Flask/superset
+# spiegelt de browser-poort in de redirect_uri, dus beide moeten geregistreerd.
 PATCHES=(
-  "superset|https://platform.uwv-platform.local:8443/superset/*,https://platform.eu-sovereigndataplatform.com/superset/*,https://platform.freshstackable.com/superset/*|https://platform.uwv-platform.local:8443,https://platform.eu-sovereigndataplatform.com,https://platform.freshstackable.com"
-  "airflow|https://platform.uwv-platform.local:8443/airflow/*,https://platform.eu-sovereigndataplatform.com/airflow/*,https://platform.freshstackable.com/airflow/*|https://platform.uwv-platform.local:8443,https://platform.eu-sovereigndataplatform.com,https://platform.freshstackable.com"
-  "jupyter|https://platform.uwv-platform.local:8443/jupyter/hub/oauth_callback,https://platform.eu-sovereigndataplatform.com/jupyter/hub/oauth_callback,https://platform.freshstackable.com/jupyter/hub/oauth_callback|https://platform.uwv-platform.local:8443,https://platform.eu-sovereigndataplatform.com,https://platform.freshstackable.com"
-  "grafana|https://platform.uwv-platform.local:8443/grafana/login/generic_oauth,https://platform.eu-sovereigndataplatform.com/grafana/login/generic_oauth,https://platform.freshstackable.com/grafana/login/generic_oauth|https://platform.uwv-platform.local:8443,https://platform.eu-sovereigndataplatform.com,https://platform.freshstackable.com"
+  "superset|https://platform.uwv-platform.local:8443/superset/*,https://platform.eu-sovereigndataplatform.com/superset/*,https://platform.freshstackable.com/superset/*,https://platform.freshminds.freshstackable.com/superset/*,https://platform.freshminds.freshstackable.com:8443/superset/*,https://superset.freshminds.freshstackable.com/*,https://superset.freshminds.freshstackable.com:8443/*|https://platform.uwv-platform.local:8443,https://platform.eu-sovereigndataplatform.com,https://platform.freshstackable.com,https://platform.freshminds.freshstackable.com,https://platform.freshminds.freshstackable.com:8443,https://superset.freshminds.freshstackable.com,https://superset.freshminds.freshstackable.com:8443"
+  "airflow|https://platform.uwv-platform.local:8443/airflow/*,https://platform.eu-sovereigndataplatform.com/airflow/*,https://platform.freshstackable.com/airflow/*,https://platform.freshminds.freshstackable.com/airflow/*,https://platform.freshminds.freshstackable.com:8443/airflow/*|https://platform.uwv-platform.local:8443,https://platform.eu-sovereigndataplatform.com,https://platform.freshstackable.com,https://platform.freshminds.freshstackable.com,https://platform.freshminds.freshstackable.com:8443"
+  "jupyter|https://platform.uwv-platform.local:8443/jupyter/hub/oauth_callback,https://platform.eu-sovereigndataplatform.com/jupyter/hub/oauth_callback,https://platform.freshstackable.com/jupyter/hub/oauth_callback,https://platform.freshminds.freshstackable.com/jupyter/hub/oauth_callback,https://platform.freshminds.freshstackable.com:8443/jupyter/hub/oauth_callback|https://platform.uwv-platform.local:8443,https://platform.eu-sovereigndataplatform.com,https://platform.freshstackable.com,https://platform.freshminds.freshstackable.com,https://platform.freshminds.freshstackable.com:8443"
+  "openmetadata|https://openmetadata.freshminds.freshstackable.com/callback,https://openmetadata.freshminds.freshstackable.com:8443/callback|https://openmetadata.freshminds.freshstackable.com,https://openmetadata.freshminds.freshstackable.com:8443"
+  "grafana|https://platform.uwv-platform.local:8443/grafana/login/generic_oauth,https://platform.eu-sovereigndataplatform.com/grafana/login/generic_oauth,https://platform.freshstackable.com/grafana/login/generic_oauth,https://platform.freshminds.freshstackable.com/grafana/login/generic_oauth,https://platform.freshminds.freshstackable.com:8443/grafana/login/generic_oauth|https://platform.uwv-platform.local:8443,https://platform.eu-sovereigndataplatform.com,https://platform.freshstackable.com,https://platform.freshminds.freshstackable.com,https://platform.freshminds.freshstackable.com:8443"
 )
 
 step() { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
@@ -40,12 +44,15 @@ PF_PID=""
 cleanup() { [[ -n "$PF_PID" ]] && kill "$PF_PID" 2>/dev/null || true; }
 trap cleanup EXIT
 
+# 18081, niet 18080: die is de k3d-serverlb hostport (→ ingress-nginx :80);
+# een botsende port-forward faalt stil en curl praat dan tegen de ingress.
+KC_PF_PORT="${KC_PF_PORT:-18081}"
 if [[ -z "$KC_HOST" ]]; then
-  step "port-forward naar keycloak-pod in $KC_NAMESPACE"
-  kubectl -n "$KC_NAMESPACE" port-forward svc/keycloak 18080:80 >/dev/null 2>&1 &
+  step "port-forward naar keycloak-pod in $KC_NAMESPACE (poort $KC_PF_PORT)"
+  kubectl -n "$KC_NAMESPACE" port-forward svc/keycloak "$KC_PF_PORT":80 >/dev/null 2>&1 &
   PF_PID=$!
   sleep 2
-  KC_HOST="http://localhost:18080"
+  KC_HOST="http://localhost:${KC_PF_PORT}"
 fi
 
 step "log in als $KC_ADMIN_USER"

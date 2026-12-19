@@ -100,7 +100,74 @@ def list_kc_users(token: str) -> list[dict]:
     return out
 
 
-def upsert_om_user(user: dict) -> None:
+def list_kc_role_usernames(token: str, role_name: str) -> set[str]:
+    """Return usernames carrying a specific Keycloak realm role."""
+    r = requests.get(
+        f"{KC_URL}/admin/realms/{KC_REALM}/roles/{role_name}/users",
+        headers={"Authorization": f"Bearer {token}"},
+        params={"max": 500},
+        timeout=20,
+        verify=CA_BUNDLE or True,
+    )
+    if r.status_code == 404:
+        return set()
+    r.raise_for_status()
+    return {u.get("username") for u in r.json() if u.get("username")}
+
+
+def ensure_om_readonly_role() -> str | None:
+    """Ensure ReadOnlyPolicy (Deny mutations > Allow ViewAll) + ReadOnly role exist in OM."""
+    policy_payload = {
+        "name": "ReadOnlyPolicy",
+        "displayName": "Read-Only Policy",
+        "description": "Allows viewing all metadata and explicitly denies all mutations, triggers, and deployments.",
+        "rules": [
+            {
+                "name": "ReadOnly-AllowViewAll",
+                "effect": "allow",
+                "resources": ["All"],
+                "operations": ["ViewAll"],
+            },
+            {
+                "name": "ReadOnly-DenyMutations",
+                "effect": "deny",
+                "resources": ["All"],
+                "operations": ["Create", "Delete", "EditAll", "Trigger", "Deploy", "Kill"],
+            },
+        ],
+    }
+    rp = requests.put(
+        f"{OM_URL}/api/v1/policies",
+        headers=OM_HEADERS,
+        data=json.dumps(policy_payload),
+        timeout=15,
+    )
+    if rp.status_code not in (200, 201):
+        log(f"  ! ensure ReadOnlyPolicy failed: {rp.status_code} {rp.text[:200]}")
+        return None
+    role_payload = {
+        "name": "ReadOnly",
+        "displayName": "Read-Only Reader",
+        "description": "Platform reader role — can view everything, cannot modify or trigger anything.",
+        "policies": ["ReadOnlyPolicy"],
+    }
+    rr = requests.put(
+        f"{OM_URL}/api/v1/roles",
+        headers=OM_HEADERS,
+        data=json.dumps(role_payload),
+        timeout=15,
+    )
+    if rr.status_code not in (200, 201):
+        log(f"  ! ensure ReadOnly role failed: {rr.status_code} {rr.text[:200]}")
+        return None
+    return rr.json().get("id")
+
+
+def upsert_om_user(
+    user: dict,
+    readonly_usernames: set[str] | None = None,
+    readonly_role_id: str | None = None,
+) -> None:
     username = user.get("username")
     if not username:
         return
@@ -109,14 +176,19 @@ def upsert_om_user(user: dict) -> None:
         " ".join(filter(None, [user.get("firstName"), user.get("lastName")]))
         or username
     )
+    is_readonly = bool(readonly_role_id) and (
+        username == "demo" or username in (readonly_usernames or set())
+    )
 
-    body = {
+    body: dict = {
         "name": username,
         "displayName": display,
         "email": email,
         "isBot": False,
         "isAdmin": False,
     }
+    if is_readonly and readonly_role_id:
+        body["roles"] = [readonly_role_id]
     r = requests.post(
         f"{OM_URL}/api/v1/users",
         headers=OM_HEADERS,
@@ -124,63 +196,36 @@ def upsert_om_user(user: dict) -> None:
         timeout=15,
     )
     if r.status_code in (200, 201):
-        log(f"  + {username}")
+        log(f"  + {username}" + (" [ReadOnly]" if is_readonly else ""))
         return
     if r.status_code in (409, 422):
-        # Bestaat al — check of email/displayName moeten worden bijgewerkt.
+        # Bestaat al — check of email/displayName/roles moeten worden bijgewerkt.
         rr = requests.get(
-            f"{OM_URL}/api/v1/users/name/{username}",
+            f"{OM_URL}/api/v1/users/name/{username}?fields=roles",
             headers=OM_HEADERS,
             timeout=10,
         )
         if rr.status_code != 200:
             return
         existing = rr.json()
+        existing_role_ids = [role["id"] for role in (existing.get("roles") or []) if role.get("id")]
+        needs_readonly_role = is_readonly and readonly_role_id not in existing_role_ids
         if (
             existing.get("displayName") == display
             and existing.get("email") == email
+            and not needs_readonly_role
         ):
             log(f"  = {username}")
             return
-        # JSON-Patch update — alleen de gewijzigde velden vervangen.
-        # OM PUT /users vereist een volledige User-entity (lastig samen te
-        # stellen met alle versie-velden); PATCH is robuster.
-        ops = []
-        if existing.get("displayName") != display:
-            ops.append(
-                {
-                    "op": "replace" if existing.get("displayName") else "add",
-                    "path": "/displayName",
-                    "value": display,
-                }
-            )
-        if existing.get("email") != email:
-            ops.append(
-                {
-                    "op": "replace" if existing.get("email") else "add",
-                    "path": "/email",
-                    "value": email,
-                }
-            )
-        if not ops:
-            log(f"  = {username}")
-            return
-        upd = requests.patch(
-            f"{OM_URL}/api/v1/users/{existing['id']}",
-            headers={
-                **OM_HEADERS,
-                "Content-Type": "application/json-patch+json",
-            },
-            data=json.dumps(ops),
-            timeout=15,
-        )
-        if upd.status_code in (200, 201):
-            log(f"  ~ {username} (geupdate)")
-        else:
-            log(
-                f"  ! update {username} status={upd.status_code} "
-                f"body={upd.text[:150]}"
-            )
+        # No update. This job runs as a bot, and OpenMetadata 2.x lets a bot
+        # change neither displayName (DefaultBotPolicy: EditDisplayName
+        # deny) nor email (immutable through PATCH). The PATCH failed with
+        # 403 every night; report the difference instead. The user, or an
+        # admin, can change the display name in OpenMetadata.
+        changed = [f for f, new, old in (("displayName", display, existing.get("displayName")),
+                                         ("email", email, existing.get("email"))) if new != old]
+        log(f"  = {username} (differs from Keycloak: {', '.join(changed)}; "
+            "a bot may not change it in OpenMetadata)")
         return
     log(f"  ! {username} status={r.status_code} body={r.text[:200]}")
 
@@ -189,9 +234,11 @@ def main() -> int:
     log(f"Sync Keycloak realm={KC_REALM} → OM {OM_URL}")
     token = get_kc_token()
     users = list_kc_users(token)
-    log(f"  Keycloak users in {KC_REALM}: {len(users)}")
+    readonly_usernames = list_kc_role_usernames(token, "platform_reader")
+    readonly_role_id = ensure_om_readonly_role()
+    log(f"  Keycloak users in {KC_REALM}: {len(users)} (platform_reader: {len(readonly_usernames)})")
     for u in users:
-        upsert_om_user(u)
+        upsert_om_user(u, readonly_usernames=readonly_usernames, readonly_role_id=readonly_role_id)
     log("Sync voltooid.")
     return 0
 

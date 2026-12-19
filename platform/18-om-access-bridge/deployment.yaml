@@ -18,7 +18,9 @@ spec:
       labels:
         app.kubernetes.io/name: om-access-bridge
     spec:
-      automountServiceAccountToken: false
+      # The token is needed to patch ConfigMap opa-access-grants (rbac.yaml).
+      serviceAccountName: om-access-bridge
+      automountServiceAccountToken: true
       securityContext:
         runAsNonRoot: true
         seccompProfile:

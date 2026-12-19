@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nao
+  namespace: odap-platform
+data:
+  BETTER_AUTH_URL: "https://nao.eu-sovereigndataplatform.com"
+  BETTER_AUTH_TRUSTED_ORIGINS: "https://nao.eu-sovereigndataplatform.com,https://nao.odap.local:8443,https://platform.eu-sovereigndataplatform.com,https://platform.odap.local:8443"
+  NAO_CONTEXT_SOURCE: "local"
+  NAO_DEFAULT_PROJECT_PATH: "/app/context"
+  FASTAPI_PORT: "8005"
+  SERVER_PORT: "5005"
+  DISABLED_PROVIDERS: "openai"

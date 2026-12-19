@@ -26,12 +26,18 @@ spec:
   image:
     productVersion: "3.0.6"
   clusterConfig:
-    # 26.3: database/executor/listenerClass uit clusterConfig.
-    # Database-config zit in credentialsSecret (zie secret).
-    # Executor is nu top-level kubernetesExecutors block.
+    # 26.7: admin user in credentialsSecretName; the database is a typed
+    # connection whose Secret holds only username + password.
+    # Executor is the top-level kubernetesExecutors block.
     loadExamples: false
     exposeConfig: false
-    credentialsSecret: airflow-postgres-credentials
+    credentialsSecretName: airflow-postgres-credentials
+    metadataDatabase:
+      postgresql:
+        host: postgres-postgresql.uwv-data.svc.cluster.local
+        port: 5432
+        database: airflow
+        credentialsSecretName: airflow-metadata-db-credentials
     authentication:
       - authenticationClass: keycloak-uwv
         oidc:
@@ -111,6 +117,13 @@ spec:
                 # Match Python-versie van Stackable airflow 3.0.6 image
                 # (Python 3.12) zodat C-extensies (msgpack, pyyaml) laden.
                 image: python:3.12-slim
+                # SDP 26.11 runs product pods with runAsNonRoot; this image's default
+                # user is root, so pick a numeric user (fsGroup 1000 makes the
+                # emptyDir volumes writable).
+                securityContext: { runAsUser: 1000, runAsGroup: 1000 }
+                env:
+                  - { name: HOME, value: /tmp }
+                  - { name: PIP_NO_CACHE_DIR, value: "1" }
                 command:
                   - sh
                   - -ec
@@ -142,6 +155,7 @@ spec:
               # Decompress hier zodat de scheduler een klare manifest.json vindt.
               - name: manifest-decompress
                 image: busybox:1.36
+                securityContext: { runAsUser: 1000, runAsGroup: 1000 }
                 command:
                   - sh
                   - -c
@@ -289,6 +303,10 @@ spec:
             initContainers:
               - name: cosmos-init
                 image: python:3.12-slim
+                securityContext: { runAsUser: 1000, runAsGroup: 1000 }
+                env:
+                  - { name: HOME, value: /tmp }
+                  - { name: PIP_NO_CACHE_DIR, value: "1" }
                 command:
                   - sh
                   - -ec
@@ -309,6 +327,7 @@ spec:
                     mountPath: /cosmos-pkgs
               - name: manifest-decompress
                 image: busybox:1.36
+                securityContext: { runAsUser: 1000, runAsGroup: 1000 }
                 command:
                   - sh
                   - -c
@@ -401,6 +420,10 @@ spec:
         initContainers:
           - name: cosmos-init
             image: python:3.12-slim
+            securityContext: { runAsUser: 1000, runAsGroup: 1000 }
+            env:
+              - { name: HOME, value: /tmp }
+              - { name: PIP_NO_CACHE_DIR, value: "1" }
             command:
               - sh
               - -ec
@@ -421,6 +444,7 @@ spec:
                 mountPath: /cosmos-pkgs
           - name: manifest-decompress
             image: busybox:1.36
+            securityContext: { runAsUser: 1000, runAsGroup: 1000 }
             command:
               - sh
               - -c
@@ -440,13 +464,6 @@ spec:
                 mountPath: /dbt-manifest
         containers:
           - name: base
-            # Voor uc11_databricks + uc11_fabric DAG-tasks: Secret met FABRIC_* /
-            # DATABRICKS_* env-vars. Optional zodat non-uc11 DAGs (silver/gold
-            # factories) zonder Secret blijven werken — die hebben hem niet nodig.
-            envFrom:
-              - secretRef:
-                  name: uc11-multiplatform-creds
-                  optional: true
             volumeMounts:
               - name: uwv-ca
                 mountPath: /etc/uwv-ca

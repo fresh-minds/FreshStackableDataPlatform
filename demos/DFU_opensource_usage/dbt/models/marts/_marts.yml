@@ -1,0 +1,109 @@
+version: 2
+models:
+  - name: mart_oss_country_quarter
+    description: >-
+      **Gold mart.** Open-source activity on GitHub per European country per quarter:
+      developers, repositories, organisations, pushes, developers per 1,000
+      inhabitants and year-over-year growth. Feeds the Superset dashboard
+      *DFU — Open Source Usage in Europe*.
+    columns:
+      - {name: iso2_code, description: '{{ doc("col_iso2_code") }}',
+         tests: [not_null, {relationships: {to: ref('dfu_european_countries'), field: iso2_code}}],
+         meta: {openmetadata: {glossary: [OpenSourceEurope.Economy]}}}
+      - {name: country_name, description: '{{ doc("col_country_name") }}'}
+      - {name: region, description: '{{ doc("col_region") }}'}
+      - {name: eu_member, description: '{{ doc("col_eu_member") }}',
+         meta: {openmetadata: {glossary: [OpenSourceEurope.EU27]}}}
+      - {name: population_2024, description: '{{ doc("col_population_2024") }}'}
+      - {name: year, description: '{{ doc("col_year") }}'}
+      - {name: quarter, description: '{{ doc("col_quarter") }}'}
+      - {name: year_quarter, description: '{{ doc("col_year_quarter") }}', tests: [not_null]}
+      - {name: quarter_start_date, description: '{{ doc("col_quarter_start_date") }}'}
+      - {name: developers, description: '{{ doc("col_developers") }}', tests: [not_null],
+         meta: {openmetadata: {glossary: [OpenSourceEurope.OpenSourceDeveloper]}}}
+      - {name: repositories, description: '{{ doc("col_repositories") }}'}
+      - {name: organizations, description: '{{ doc("col_organizations") }}'}
+      - {name: git_pushes, description: '{{ doc("col_git_pushes") }}'}
+      - {name: developers_per_1000_inhabitants, description: '{{ doc("col_developers_per_1000") }}',
+         meta: {openmetadata: {glossary: [OpenSourceEurope.DeveloperDensity]}}}
+      - {name: developers_same_quarter_prev_year, description: Developers in the same quarter one year earlier.}
+      - {name: developers_yoy_growth_pct, description: Growth versus the same quarter one year earlier (%).}
+  - name: mart_oss_country_growth
+    description: "**Gold mart.** One row per European country: growth in developers from the first to the latest quarter, with a ranking."
+    columns:
+      - {name: iso2_code, description: '{{ doc("col_iso2_code") }}', tests: [not_null, unique],
+         meta: {openmetadata: {glossary: [OpenSourceEurope.Economy]}}}
+      - {name: country_name, description: '{{ doc("col_country_name") }}'}
+      - {name: region, description: '{{ doc("col_region") }}'}
+      - {name: eu_member, description: '{{ doc("col_eu_member") }}',
+         meta: {openmetadata: {glossary: [OpenSourceEurope.EU27]}}}
+      - {name: baseline_quarter, description: First quarter in the data (the baseline).}
+      - {name: latest_quarter, description: Latest quarter in the data.}
+      - {name: developers_baseline, description: Developers in the baseline quarter.,
+         meta: {openmetadata: {glossary: [OpenSourceEurope.OpenSourceDeveloper]}}}
+      - {name: developers_latest, description: Developers in the latest quarter.,
+         meta: {openmetadata: {glossary: [OpenSourceEurope.OpenSourceDeveloper]}}}
+      - {name: developers_added, description: Developers added between the baseline and the latest quarter.}
+      - {name: developers_growth_pct, description: "Growth in developers from the baseline to the latest quarter (%)."}
+      - {name: developers_per_1000_inhabitants, description: '{{ doc("col_developers_per_1000") }} (latest quarter).',
+         meta: {openmetadata: {glossary: [OpenSourceEurope.DeveloperDensity]}}}
+      - {name: repositories_latest, description: Repositories in the latest quarter.}
+      - {name: organizations_latest, description: Organisations in the latest quarter.}
+      - {name: growth_rank, description: "Rank by relative developer growth; 1 = fastest-growing country."}
+  - name: mart_oss_europe_vs_world
+    description: "**Gold mart.** Developer counts for the EU27 versus the US, China, India, Brazil and Japan, indexed to 2020-Q1 = 100."
+    columns:
+      - {name: iso2_code, description: '{{ doc("col_iso2_code") }}',
+         meta: {openmetadata: {glossary: [OpenSourceEurope.Economy]}}}
+      - {name: economy_name, description: Display name of the economy., tests: [not_null]}
+      - {name: year, description: '{{ doc("col_year") }}'}
+      - {name: quarter, description: '{{ doc("col_quarter") }}'}
+      - {name: year_quarter, description: '{{ doc("col_year_quarter") }}'}
+      - {name: quarter_start_date, description: '{{ doc("col_quarter_start_date") }}'}
+      - {name: developers, description: '{{ doc("col_developers") }}',
+         meta: {openmetadata: {glossary: [OpenSourceEurope.OpenSourceDeveloper]}}}
+      - {name: developers_index, description: "Developers indexed to the first quarter (= 100).",
+         meta: {openmetadata: {glossary: [OpenSourceEurope.DeveloperIndex]}}}
+  - name: mart_oss_license_mix_eu
+    description: "**Gold mart.** License-family mix (Permissive / Copyleft / Other / Unspecified) across EU27 pushers per quarter."
+    columns:
+      - {name: year, description: '{{ doc("col_year") }}'}
+      - {name: quarter, description: '{{ doc("col_quarter") }}'}
+      - {name: year_quarter, description: '{{ doc("col_year_quarter") }}'}
+      - {name: quarter_start_date, description: '{{ doc("col_quarter_start_date") }}'}
+      - name: license_family
+        description: '{{ doc("col_license_family") }}'
+        meta: {openmetadata: {glossary: [OpenSourceEurope.LicenseFamily]}}
+        tests:
+          - not_null
+          - accepted_values: {values: ["Permissive", "Copyleft", "Unspecified", "Other"]}
+      - {name: pushers, description: '{{ doc("col_pushers") }}'}
+      - {name: share_pct, description: Share of pushers in the quarter (%).}
+  - name: mart_oss_language_trends_eu
+    description: "**Gold mart.** The 10 most-used programming languages in the EU27 (latest quarter) and their trend over time."
+    columns:
+      - {name: year, description: '{{ doc("col_year") }}'}
+      - {name: quarter, description: '{{ doc("col_quarter") }}'}
+      - {name: year_quarter, description: '{{ doc("col_year_quarter") }}'}
+      - {name: quarter_start_date, description: '{{ doc("col_quarter_start_date") }}'}
+      - {name: language, description: '{{ doc("col_language") }}', tests: [not_null]}
+      - {name: pushers, description: '{{ doc("col_pushers") }}'}
+      - {name: rank_in_quarter, description: Rank of the language by pushers within the quarter (1 = most used).}
+  - name: mart_oss_europe_kpis
+    description: "**Gold mart.** Single-row KPI table (latest quarter versus baseline) for the dashboard header."
+    columns:
+      - {name: latest_quarter, description: Latest quarter in the data.}
+      - {name: baseline_quarter, description: First quarter in the data (the baseline).}
+      - {name: eu27_developers, description: Developers across the EU27 in the latest quarter.,
+         meta: {openmetadata: {glossary: [OpenSourceEurope.OpenSourceDeveloper, OpenSourceEurope.EU27]}}}
+      - {name: eu27_developers_baseline, description: Developers across the EU27 in the baseline quarter.,
+         meta: {openmetadata: {glossary: [OpenSourceEurope.OpenSourceDeveloper, OpenSourceEurope.EU27]}}}
+      - {name: eu27_developer_growth_pct, description: "EU27 developer growth from the baseline to the latest quarter (%)."}
+      - {name: eu27_repositories, description: Repositories across the EU27 in the latest quarter.}
+      - {name: eu27_organizations, description: Organisations across the EU27 in the latest quarter.}
+      - {name: eu27_git_pushes_latest_quarter, description: Git pushes across the EU27 in the latest quarter.}
+      - {name: eu27_developers_per_1000, description: "EU27 developers per 1,000 inhabitants (latest quarter).",
+         meta: {openmetadata: {glossary: [OpenSourceEurope.DeveloperDensity]}}}
+      - {name: eu_countries_covered, description: Number of EU member states present in the data.}
+      - {name: permissive_license_share_pct, description: "Share of EU27 pushers on permissively licensed repositories in the latest quarter (%).",
+         meta: {openmetadata: {glossary: [OpenSourceEurope.LicenseFamily.PermissiveLicense]}}}

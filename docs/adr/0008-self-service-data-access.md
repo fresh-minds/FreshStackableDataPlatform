@@ -15,6 +15,13 @@
 > consumeren, staat als follow-up — zie
 > [docs/access-request-guide.md](../access-request-guide.md) §Voor ontwikkelaars.
 
+> **Superseded in part, 2026-12-16.** The request mechanism (the "Request
+> Access" text convention and the webhook-driven bridge) is replaced by
+> OpenMetadata 2.x DataAccessRequest tasks: see
+> [ADR-0012](0012-data-access-requests-on-openmetadata-2.md). The role model
+> (`data_access:<catalog>.<schema>`) and the purpose limitation below still
+> apply.
+
 ---
 
 ## Context

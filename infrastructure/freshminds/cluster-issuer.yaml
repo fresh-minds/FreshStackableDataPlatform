@@ -1,0 +1,45 @@
+# Let's Encrypt ClusterIssuer for *.freshminds.freshstackable.com.
+#
+# Serves the LOCAL k3d cluster over Tailscale: the wildcard A record
+# *.freshminds.freshstackable.com points at this machine's tailnet IP
+# (100.84.190.8), which is unreachable from the public internet. HTTP-01
+# is therefore impossible — Let's Encrypt can't connect. DNS-01 is solved
+# entirely by cert-manager talking to the Azure DNS API, so no inbound
+# reachability is needed at all. Bonus: DNS-01 permits wildcard certs,
+# so one Certificate per namespace covers every service.
+#
+# The freshstackable.com zone lives in Azure DNS (rg dev-stackable-rg). The
+# solver authenticates as sp_stackable (Owner on that rg) — same SP as
+# scripts/azure/env.sh; see scripts/azure/env.sh.example for the IDs.
+#
+# The SP client-secret is NOT in this manifest — it lives in Secret
+# `azuredns-config` in the cert-manager namespace, created from
+# scripts/freshminds/env.sh (gitignored). Same pattern as
+# infrastructure/azure/letsencrypt-issuer.yaml (AKS mode). The ACME contact
+# address is not in git either: the publish script fills in ACME_EMAIL.
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-freshminds
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: __ACME_EMAIL__  # filled in from ACME_EMAIL (scripts/freshminds/env.sh) by freshminds-publish.sh
+    privateKeySecretRef:
+      name: letsencrypt-freshminds-account-key
+    solvers:
+      - dns01:
+          azureDNS:
+            subscriptionID: 4910a5a6-aec6-405d-9294-c7f2845512a4
+            resourceGroupName: dev-stackable-rg
+            hostedZoneName: freshstackable.com
+            environment: AzurePublicCloud
+            tenantID: fedcef2f-0c85-40dd-8f55-e23143dcb367
+            clientID: 7e14e768-6dac-44f4-886f-ba2990447f1f
+            clientSecretSecretRef:
+              name: azuredns-config
+              key: client-secret
+        selector:
+          dnsZones:
+            - freshstackable.com

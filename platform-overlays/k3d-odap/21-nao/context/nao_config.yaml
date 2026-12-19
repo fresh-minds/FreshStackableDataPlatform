@@ -1,0 +1,63 @@
+project_name: odap-platform
+
+databases:
+  - name: trino-gold
+    type: trino
+    host: trino-coordinator.odap-platform.svc.cluster.local
+    port: 8443
+    http_scheme: https
+    verify: false
+    catalog: gold
+    user: nao-agent
+    # Trino authenticates every caller since 2026-12-17.
+    password: "{{ env('TRINO_PASSWORD') }}"
+    templates:
+      - columns
+      - preview
+    profiling:
+      refresh_policy: "interval"
+      interval_days: 1
+    include:
+      - dfu_opensource_usage_gold.*
+    exclude: []
+
+  - name: trino-silver
+    type: trino
+    host: trino-coordinator.odap-platform.svc.cluster.local
+    port: 8443
+    http_scheme: https
+    verify: false
+    catalog: silver
+    user: nao-agent
+    # Trino authenticates every caller since 2026-12-17.
+    password: "{{ env('TRINO_PASSWORD') }}"
+    templates:
+      - columns
+      - preview
+    profiling:
+      refresh_policy: "interval"
+      interval_days: 1
+    include:
+      - dfu_opensource_usage_silver.*
+    exclude: []
+
+repos: []
+notion: null
+llm:
+  providers:
+    - provider: openaiCompatible
+      name: litellm
+      base_url: http://litellm:4000/v1
+      api_key: "{{ env('OPENAI_API_KEY') }}"
+      models:
+        - id: qwen3.5
+          name: "Qwen 3.5 (Local GB10 · LiteLLM)"
+          default: true
+          context_window: 131072
+        - id: gemma4
+          name: "Gemma 4 (Local GB10 · LiteLLM)"
+          context_window: 131072
+        - id: qwen2.5-7b
+          name: "Qwen 2.5 7B (Local GB10 · LiteLLM)"
+          context_window: 131072
+slack: null

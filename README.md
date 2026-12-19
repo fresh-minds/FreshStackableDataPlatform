@@ -18,7 +18,7 @@ Een Kubernetes-native lakehouse + analytics-stack:
 - **Storage**: S3-compatible object store — **SeaweedFS** in k3d-mode (zie [ADR-0011](docs/adr/0011-seaweedfs-replaces-minio.md)), **MinIO** in aks/stackit (migratie naar SeaweedFS in follow-up).
 - **Tabelformaat**: Delta Lake (default voor deze implementatie — zie [ADR-0006](docs/adr/0006-delta-chosen-for-this-implementation.md)). Iceberg-pad blijft afgedekt via abstractie.
 - **Catalog backend**: Apache Hive Metastore (Postgres-backed).
-- **Ingestion**: file-source → Spark Structured Streaming → Delta op MinIO. NiFi/Kafka-flows zijn als template aanwezig ([`nifi-flows/templates/`](nifi-flows/templates/)) maar de bijbehorende Stackable-operators staan in deze release **uit** — UC-11 leest direct uit de S3 raw-zone.
+- **Ingestion**: bestanden in de S3 raw-zone of CSV-uploads via de portal → Airflow-ingest-DAGs → Delta op MinIO. NiFi/Kafka-flows zijn als template aanwezig ([`nifi-flows/templates/`](nifi-flows/templates/)) maar de bijbehorende Stackable-operators staan in deze release **uit** — ingestie leest direct uit de S3 raw-zone.
 - **Query engine**: Trino, met OPA-authorisatie (Rego: doelbinding, row filters, column masking).
 - **Transformatie**: dbt-trino, format-agnostisch via macro `table_format()`.
 - **Orchestratie**: Apache Airflow 3 + astronomer-cosmos voor dbt-DAGs.
@@ -27,7 +27,7 @@ Een Kubernetes-native lakehouse + analytics-stack:
 - **Catalog/governance/lineage/DQ**: OpenMetadata, met een self-service [om-access-bridge](platform/18-om-access-bridge/) (OM task-approval → Keycloak realm-role → OPA grant).
 - **AuthN**: Keycloak (OIDC).
 - **Portal**: Astro/React workspace-shell die alle service-UIs embed onder één URL ([`portal/`](portal/), [`platform/15-portal/`](platform/15-portal/)).
-- **Agent-tooling**: Multica server + Nanitics observatory (zie [`platform/17-multica/`](platform/17-multica/), [`platform/19-nanitics-observatory/`](platform/19-nanitics-observatory/), [`platform/20-multica-daemon/`](platform/20-multica-daemon/)). Exploratory, niet aangesloten op de governance-flow.
+- **AI-agent**: nao — natuurlijke taal → SQL op Trino, read-only (zie [`platform/21-nao/`](platform/21-nao/)).
 - **Logs/metrics/tracing**: Vector + Prometheus; OpenSearch single-node gedeeld voor logs en OM-search. OpenTelemetry-tracing is bekabeld voor support op Trino/Airflow maar nog niet aangesloten op een backend.
 
 Stackable Data Platform-operators in deze release (zie [`infrastructure/stackablectl/release.yaml`](infrastructure/stackablectl/release.yaml)): **airflow, commons, hive, listener, opa, secret, spark-k8s, superset, trino**. NiFi/Kafka/ZooKeeper zijn in [`release.yaml`](infrastructure/stackablectl/release.yaml) **uitgecommentarieerd** — UC-11 vraagt ze niet en ze besparen ~2 vCPU + 4 GiB op k3d.
@@ -72,7 +72,6 @@ make deploy MODE=k3d   # cluster + bootstrap + platform + portal + smoke
 make cluster MODE=k3d
 make bootstrap MODE=k3d
 make deploy-platform MODE=k3d
-make seed
 make test
 
 # 4. Cleanup
@@ -128,16 +127,14 @@ Run 'make aks-context'.
 | Directory | Inhoud |
 |---|---|
 | `platform-config.yaml` | Centrale configuratie. Wijzig `table_format` hier, niet elders. |
-| `docs/` | Architectuur, ADRs, use-case specs, compliance-mapping, runbook. |
+| `docs/` | Architectuur, ADRs, handleidingen, compliance-mapping, runbook. |
 | `infrastructure/` | k3d-config, externe Helm-values (cert-manager, Keycloak, SeaweedFS/MinIO, Postgres, OpenMetadata, oauth2-proxy), Stackable release-pinning. |
 | `platform/` | Kubernetes-manifests per laag (00-namespaces … 13-openmetadata-config). |
-| `dbt/` | dbt-project, models (staging/intermediate/marts/uc01..uc10), macros, tests. |
-| `data-generation/` | Synthetische data-generators (Python). |
+| `dbt/` | dbt-project-skelet (staging/intermediate/marts — leeg), macros. |
 | `nifi-flows/` | NiFi-flow templates (iceberg/delta varianten). |
-| `spark-jobs/` | PySpark-jobs (streaming + batch + ML demo). |
 | `opa-policies-src/` | Rego-policies + tests. |
 | `scripts/` | Bash-helpers voor `make`-targets. |
-| `tests/` | Smoke / integration / e2e tests. |
+| `tests/` | Smoke / integration tests. |
 | `ci/` | GitHub Actions workflows (in opzet). |
 
 ---
@@ -149,7 +146,6 @@ Run 'make aks-context'.
 - [Compliance-mapping](docs/compliance-mapping.md)
 - [Runbook](docs/runbook.md)
 - ADRs: [0001](docs/adr/0001-stackable-as-base.md) · [0002](docs/adr/0002-iceberg-vs-delta.md) · [0003](docs/adr/0003-opa-as-trino-authz.md) · [0004](docs/adr/0004-openmetadata-as-catalog.md) · [0005](docs/adr/0005-dbt-trino-as-transform.md) · [0006](docs/adr/0006-delta-chosen-for-this-implementation.md) · [0007](docs/adr/0007-airflow-pipeline-architecture.md) · [0008](docs/adr/0008-self-service-data-access.md) · [0009](docs/adr/0009-networkpolicies-strategy.md) · [0010](docs/adr/0010-platform-config-single-source.md) · [0011](docs/adr/0011-entra-broker-via-keycloak.md)
-- Use cases: [UC-01](docs/use-cases/uc01-wia-funnel.md) · [UC-02](docs/use-cases/uc02-wajong-ai.md) · [UC-03](docs/use-cases/uc03-ww-risk.md) · [UC-04](docs/use-cases/uc04-proactieve-tw.md) · [UC-05](docs/use-cases/uc05-client-360.md) · [UC-06](docs/use-cases/uc06-schadelast.md) · [UC-07](docs/use-cases/uc07-dq-polisadm.md) · [UC-08](docs/use-cases/uc08-smz-planning.md) · [UC-09](docs/use-cases/uc09-reint-effect.md) · [UC-10](docs/use-cases/uc10-gegevensdiensten.md) · [UC-11](docs/use-cases/uc11-klantreis.md) · [UC-12](docs/use-cases/uc12-focus-finops.md)
 
 ---
 

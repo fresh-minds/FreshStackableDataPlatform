@@ -86,7 +86,7 @@ def list_tables() -> list[dict]:
 
 
 def _glob_from_fqn(fqn: str) -> str | None:
-    """uwv-trino.gold.uc01_wia_funnel.mart_x → gold.uc01_wia_funnel.*
+    """uwv-trino.gold.sales.mart_x → gold.sales.*
 
     Service-prefix verwijderen, schema-glob bouwen. FQN-segmenten met
     quotes worden gestript (OM kwoot soms namen met punten/dashes).

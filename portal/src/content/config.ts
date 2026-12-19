@@ -7,17 +7,10 @@
 import { defineCollection, z } from 'astro:content';
 
 const roleIds = [
-  'wia_beoordelaar',
-  'ww_handhaver',
-  'wajong_arbeidsdeskundige',
-  'crm_medewerker',
-  'fez_analist',
-  'smz_planner',
-  'proactief_dienstverlener',
-  'researcher',
   'data_steward',
   'data_engineer',
   'platform_admin',
+  'platform_reader',
 ] as const;
 
 const levels = ['foundation', 'practitioner', 'expert'] as const;
@@ -58,7 +51,7 @@ const learn = defineCollection({
     order: z.number().int().positive(),
     summary: z.string(),
     duration: z.string(), // "20 min", "1 uur"
-    prereqs: z.array(z.string()).default([]), // ["wia_beoordelaar/foundation"]
+    prereqs: z.array(z.string()).default([]), // ["data_steward/foundation"]
     labs: z.array(labSchema).default([]),
     quiz: z.array(quizQuestionSchema).default([]),
     checks: z.array(checkSchema).default([]),

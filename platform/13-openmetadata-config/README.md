@@ -1,7 +1,7 @@
 # 13-openmetadata-config
 
-UWV-specifieke configuratie voor OpenMetadata: classifications (PII / Health /
-Confidentiality / BIO / LegalBasis / Doelbinding / AI), CGM-glossary, en
+Configuratie voor OpenMetadata: classifications (PII / Health /
+Confidentiality / BIO / LegalBasis / Doelbinding / AI), en
 service-connection definities voor Trino / dbt / Superset / Airflow / Kafka.
 
 ## Bestanden
@@ -9,14 +9,13 @@ service-connection definities voor Trino / dbt / Superset / Airflow / Kafka.
 | Bestand | Doel |
 |---|---|
 | [classifications-uwv.yaml](classifications-uwv.yaml) | 7 classifications met ~50 tags totaal — PII, Health.Article9, BIO.BIV, LegalBasis, Doelbinding, AI.Risk-\*. |
-| [glossary-cgm.yaml](glossary-cgm.yaml) | CGM-glossary met ~22 termen uit referentiearchitectuur Bijlage B. |
-| [services/trino-service.yaml](services/trino-service.yaml) | Trino DatabaseService config — schema-filter dekt alle UWV-catalogs. |
+| [services/trino-service.yaml](services/trino-service.yaml) | Trino DatabaseService config — schema-filter dekt alle platform catalogs. |
 | [services/trino-lineage.yaml](services/trino-lineage.yaml) | Lineage-workflow uit Trino query-history. |
-| [services/trino-profiler.yaml](services/trino-profiler.yaml) | Profiler op silver.\* (kolom-statistieken voor UC-07). |
+| [services/trino-profiler.yaml](services/trino-profiler.yaml) | Profiler op silver.\* (kolom-statistieken voor datakwaliteit). |
 | [services/dbt-workflow.yaml](services/dbt-workflow.yaml) | dbt-manifest workflow (leest s3://uwv-meta/dbt/latest/). |
 | [services/superset-service.yaml](services/superset-service.yaml) | Dashboard-ingestion. |
 | [services/airflow-service.yaml](services/airflow-service.yaml) | Pipeline-ingestion. |
-| [init-job.yaml](init-job.yaml) | ConfigMap + Job die classifications + glossary toepast via OM REST API. |
+| [init-job.yaml](init-job.yaml) | ConfigMap + Job die classifications (en optioneel een glossary) toepast via OM REST API. |
 | [kustomization.yaml](kustomization.yaml) | Bundelt alles + bouwt ConfigMap `openmetadata-uwv-config`. |
 
 ## Pre-requisites
@@ -59,10 +58,11 @@ die de OM-container via `JAVA_TOOL_OPTIONS` activeert. Op AKS is dit niet nodig
 
 ### Chart-quirks die we werken om
 
-Drie issues in de upstream `open-metadata/openmetadata` chart (huidig
-geïnstalleerd: **1.12.8**; oorspronkelijk gevonden op 1.5.0 en op 1.12.8
-nog steeds aanwezig) die [`scripts/bootstrap.sh`](../../scripts/bootstrap.sh)
-na de install moet opvangen:
+Issues in the upstream `open-metadata/openmetadata` chart (installed:
+**2.1.2**, upgraded from 1.12.8 on 2026-12-16; see
+[UPGRADE-2.1.md](../../infrastructure/helm/openmetadata/UPGRADE-2.1.md))
+die [`scripts/bootstrap.sh`](../../scripts/bootstrap.sh) of de values
+moeten opvangen:
 
 1. **`mysql-secrets` hardcoded.** Chart verwacht een Secret met key
    `openmetadata-mysql-password`, ook als de database `postgres` is. Wordt
@@ -75,7 +75,14 @@ na de install moet opvangen:
    quote | b64enc }}`, waardoor `{}` als de string `"{}"` in de env-var
    belandt en Jackson faalt op cast naar `LinkedHashMap`. Bootstrap patcht
    het Secret na de install zodat de env-var letterlijk `{}` is en herstart
-   de pod.
+   de pod. **Fixed in chart 2.1.2** (no more `quote`): with
+   `customParams: "{}"` the patch is now a no-op.
+4. **`providerName` (2.1+).** OpenMetadata 2.1 requires a provider name for
+   `custom-oidc`; the chart has no value for it, so
+   [`values.yaml`](../../infrastructure/helm/openmetadata/values.yaml) sets
+   `CUSTOM_OIDC_AUTHENTICATION_PROVIDER_NAME` in `extraEnvs`. That only seeds
+   a fresh install: on an existing one the setting lives in the database
+   (see UPGRADE-2.1.md).
 
 ## Apply
 
@@ -88,7 +95,7 @@ kubectl -n uwv-meta wait --for=condition=complete job/openmetadata-init --timeou
 
 1. Wacht tot OM `/api/v1/system/version` 200 retourneert.
 2. POST per classification (en bijbehorende tags).
-3. POST glossary CGM + alle terms.
+3. POST glossary + terms, alleen als er een `glossary-*.yaml` in de ConfigMap staat (standaard geen).
 
 **Niet** gedaan door deze Job: ingestion-runs voor Trino/dbt/Superset/Airflow/Kafka.
 Die zijn in de `services/*.yaml` configs gedefinieerd en worden door Airflow-DAGs
@@ -102,10 +109,6 @@ TOKEN=$(kubectl -n uwv-meta get secret openmetadata-admin -o jsonpath='{.data.jw
 kubectl -n uwv-meta port-forward svc/openmetadata 8585:8585 &
 curl -s -H "Authorization: Bearer $TOKEN" \
   "http://localhost:8585/api/v1/classifications" | jq '.data[].name'
-
-# Lijst glossary terms
-curl -s -H "Authorization: Bearer $TOKEN" \
-  "http://localhost:8585/api/v1/glossaryTerms?glossary=CGM" | jq '.data[].name'
 ```
 
 ## Productie

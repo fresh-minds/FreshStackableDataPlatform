@@ -6,12 +6,12 @@ Apache Superset (BI) via Stackable's SupersetCluster CRD.
 |---|---|
 | `SupersetCluster uwv-superset` | Superset 4.1.1, 1 node, Postgres-backend, OIDC via Keycloak. |
 | `ConfigMap superset-init-script` | Python-script voor post-deploy init. |
-| `Job superset-init` | Registreert Trino als database, maakt datasets voor UC-01/04/05/06/07. |
+| `Job superset-init` | Registreert Trino als database. |
 
 ## OIDC
 
 Stackable's AuthenticationClass `keycloak-uwv` koppelt Superset aan Keycloak.
-Mock-rollen (`data_steward`, `wia_beoordelaar`, etc.) komen mee via `userRegistration`.
+Keycloak-rollen (`data_steward`, `data_engineer`, …) komen mee via `userRegistration`.
 Superset's role-mapping doet dit automatisch op login (`syncRolesAt: Login`).
 
 UWV-rollen → Superset-rollen mapping is **default**: alle nieuwe users krijgen
@@ -31,20 +31,9 @@ queries draaien. Productie: aparte connection per catalog (`bronze`, `silver`,
 
 ## Datasets
 
-De init-Job maakt 6 datasets aan:
-- `gold.uc01_wia_funnel.mart_uc01_wia_funnel_daily`
-- `gold.uc04_tw_eligibility.mart_uc04_tw_eligibility`
-- `gold.uc05_client_360.mart_uc05_client_360`
-- `gold.uc06_lastprognose.mart_uc06_uitkeringslast_5y`
-- `gold.uc06_lastprognose.mart_uc06_scenario_results`
-- `gold.uc07_dq_polisadm.mart_uc07_dq_dagrapport`
-
-> **Let op:** in fase 7 gebruikt de init-Job één Trino-database-connection met
-> default-catalog `bronze`. Voor `gold.*` queries moet ofwel (a) een aparte
-> Trino-DB-connection per catalog worden aangemaakt, ofwel (b) de bestaande
-> dataset-definitie expliciet `gold.<schema>.<table>` als fully-qualified naam
-> krijgen. De smoke-test verifieert alleen het bestaan van datasets; voor
-> dashboards-die-eindgebruikers-zien is een follow-up nodig.
+De init-Job registreert alleen de Trino-database-connections; datasets en
+dashboards maak je per use-case aan (bv. vanuit de DFU-demo of via SQL Lab →
+"Save dataset").
 
 ## Apply
 

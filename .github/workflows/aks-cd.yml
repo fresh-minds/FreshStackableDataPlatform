@@ -7,7 +7,7 @@
 # .github/workflows/aks-deploy.yml (workflow_dispatch).
 #
 # Path-filter: alleen runnen als iets verandert dat het cluster-state
-# beïnvloedt. Doc-only of data-generation changes triggeren géén deploy.
+# beïnvloedt. Doc-only changes triggeren géén deploy.
 #
 # Vereiste secret: AZURE_CREDENTIALS (zie aks-deploy.yml header).
 name: aks-cd

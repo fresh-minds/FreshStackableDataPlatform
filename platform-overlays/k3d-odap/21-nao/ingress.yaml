@@ -1,0 +1,85 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: nao
+  namespace: odap-platform
+  annotations:
+    cert-manager.io/cluster-issuer: platform-issuer
+    nginx.ingress.kubernetes.io/proxy-body-size: "25m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      proxy_hide_header X-Frame-Options;
+      proxy_hide_header Content-Security-Policy;
+      add_header Content-Security-Policy "frame-ancestors 'self' https://platform.odap.local:8443 https://platform.eu-sovereigndataplatform.com" always;
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: ["nao.odap.local"]
+      secretName: nao-tls
+  rules:
+    - host: nao.odap.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: nao-oauth2-proxy
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: nao-public
+  namespace: odap-platform
+  annotations:
+    cert-manager.io/cluster-issuer: platform-issuer
+    nginx.ingress.kubernetes.io/proxy-body-size: "25m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      proxy_hide_header X-Frame-Options;
+      proxy_hide_header Content-Security-Policy;
+      add_header Content-Security-Policy "frame-ancestors 'self' https://platform.odap.local:8443 https://platform.eu-sovereigndataplatform.com" always;
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: ["nao.eu-sovereigndataplatform.com"]
+      secretName: nao-public-tls
+  rules:
+    - host: nao.eu-sovereigndataplatform.com
+      http:
+        paths:
+          # Entry pages go through the SSO bridge (sso-bridge.yaml), which
+          # signs the portal's Keycloak user into nao. Everything else
+          # goes straight to nao.
+          - path: /
+            pathType: Exact
+            backend:
+              service:
+                name: nao-sso-bridge
+                port:
+                  number: 80
+          - path: /login
+            pathType: Exact
+            backend:
+              service:
+                name: nao-sso-bridge
+                port:
+                  number: 80
+          - path: /api/auth/change-email
+            pathType: Exact
+            backend:
+              service:
+                name: nao-sso-bridge
+                port:
+                  number: 80
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: nao
+                port:
+                  number: 80

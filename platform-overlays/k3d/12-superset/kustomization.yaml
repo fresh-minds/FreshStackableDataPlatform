@@ -1,0 +1,28 @@
+# k3d overlay for platform/12-superset.
+#
+# Demo/test-mode: anonieme bezoekers krijgen de Admin-rol (AUTH_ROLE_PUBLIC)
+# zodat testgebruikers op het tailnet Superset zonder Keycloak-login kunnen
+# gebruiken. Inloggen via Keycloak blijft mogelijk (OIDC-config blijft staan)
+# — de Public-rol geldt alleen zolang er geen sessie is.
+#
+# ALLEEN lokaal (k3d): stackit/aks houden de normale OIDC-flow. Iedereen die
+# de tailnet-URL kan bereiken is hiermee effectief admin.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../platform/12-superset
+patches:
+  - target:
+      group: superset.stackable.tech
+      kind: SupersetCluster
+      name: uwv-superset
+    patch: |-
+      - op: add
+        path: /spec/nodes/configOverrides/superset_config.py/AUTH_ROLE_PUBLIC
+        value: '"Admin"'
+      # PUBLIC_ROLE_LIKE is nodig naast AUTH_ROLE_PUBLIC: Superset's
+      # welcome-view stuurt anonieme bezoekers naar /login/ tenzij
+      # PUBLIC_ROLE_LIKE gezet is (superset/views/core.py::welcome).
+      - op: add
+        path: /spec/nodes/configOverrides/superset_config.py/PUBLIC_ROLE_LIKE
+        value: '"Admin"'

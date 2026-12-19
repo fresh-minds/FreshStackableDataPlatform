@@ -67,8 +67,8 @@ TRINO_VERIFY = os.environ.get("TRINO_VERIFY", "/etc/uwv-ca/ca.crt")
 #
 # `decimal` en `timestamp` zijn niet in de simpele map opgenomen omdat ze
 # parameters dragen (precision/scale resp. unit/tz). Voor die types valt
-# `pa_type_for_column` terug op een dynamische constructie. UC-12 (FOCUS
-# billing) was de eerste bron die deze types nodig had.
+# `pa_type_for_column` terug op een dynamische constructie (bv. billing-
+# exports met decimale bedragen en tz-timestamps).
 # ---------------------------------------------------------------------------
 PA_TYPE = {
     "varchar": pa.string(),

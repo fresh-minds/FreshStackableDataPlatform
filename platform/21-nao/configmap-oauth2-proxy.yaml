@@ -1,14 +1,12 @@
 # oauth2-proxy config voor nao.
 #
-# Patroon volgt platform/17-multica/configmap-oauth2-proxy.yaml — split
-# OIDC-discovery (issuer extern voor browser-redirect, token-endpoints
+# Split OIDC-discovery (issuer extern voor browser-redirect, token-endpoints
 # intern via cluster-DNS) lost het k3d-probleem op dat
 # 'keycloak.uwv-platform.local' alleen via /etc/hosts op de host
 # resolveert.
 #
-# Verschil met 17-multica: nao heeft maar ÉÉN upstream — geen
-# longest-prefix-routing tussen frontend/backend, het hele app draait in
-# één Bun proces. Daarom één regel in `upstreams`.
+# nao heeft maar ÉÉN upstream — geen longest-prefix-routing tussen
+# frontend/backend, het hele app draait in één Bun proces. Daarom één regel in `upstreams`.
 #
 # Auth-model: nao OSS heeft GEEN native OIDC; alleen better-auth met
 # Google/GitHub. SSO via oauth2-proxy gates dus de hele UI; intern werkt
@@ -44,6 +42,8 @@ data:
     cookie_secure           = true
     cookie_httponly         = true
     cookie_samesite         = "none"
+    cookie_csrf_per_request = true
+    cookie_csrf_expire      = "5m"
     cookie_expire           = "8h"
     cookie_refresh          = "30m"
     cookie_domains          = ["nao.uwv-platform.local"]

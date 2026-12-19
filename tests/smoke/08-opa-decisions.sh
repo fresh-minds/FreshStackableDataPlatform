@@ -4,14 +4,16 @@
 # Runt OPA-decision-calls (in-cluster via curl-pod) tegen een paar key-scenarios:
 #
 #   1. anonymous user             → allow=false (default-deny)
-#   2. crm_medewerker + purpose `klantcontact` op uc05    → allow=true
-#   3. data_steward zonder purpose op uc05                → allow=false (DoD)
-#   4. crm_medewerker + bsn-column                        → columnMask retourneert masking-expr (DoD)
-#   5. wia_beoordelaar + regio AMS op silver.wia          → rowFilter `regio_code = 'AMS'`
-#   6. data.steward + diagnose-column (sensitive)         → columnMask = NULL
+#   2. platform_admin op gold                             → allow=true (wildcard purpose)
+#   3. data_steward CreateTable                            → allow=false (write alleen voor technische rollen)
+#   4. gebruiker zonder can_see_pii + bsn-column          → columnMask retourneert masking-expr
+#   5. rowFilters op een tabel                            → [] (geen filters gedefinieerd)
+#   6. data_steward + diagnose-column (sensitive)         → columnMask = NULL
 #
 # Vereist: fase 0+1+2+3+9 (OpaCluster + bundle uit fase 9 deployed).
 set -euo pipefail
+# shellcheck source=_kube_run.sh
+source "$(dirname "$0")/_kube_run.sh"
 
 NS="${NS:-uwv-platform}"
 
@@ -24,7 +26,7 @@ OPA_URL="http://uwv-opa-server.${NS}.svc.cluster.local:8081"
 curl_decide() {
   local path="$1"
   local body="$2"
-  kubectl -n "$NS" run opa-smoke-$RANDOM \
+  smoke_kubectl_run -n "$NS" run opa-smoke-$RANDOM \
     --image=curlimages/curl:8.10.1 --rm -i --restart=Never --quiet -- \
     curl -fsS --max-time 10 \
          -H 'Content-Type: application/json' \
@@ -40,48 +42,48 @@ echo "$r" | grep -q '"result": *false' \
   && pass "anonymous → allow=false" \
   || fail "anonymous: $r"
 
-# --- 2. crm_medewerker + klantcontact op uc05 → allow ----------------
-log "crm_medewerker + klantcontact op gold.uc05_client_360.* → allow=true"
+# --- 2. platform_admin (wildcard purpose) op gold → allow ---------------
+log "platform_admin op gold.sales.orders → allow=true"
 r=$(curl_decide trino/allow \
-    '{"input":{"context":{"identity":{"user":"crm.medewerker","groups":["crm_medewerker"],"extraCredentials":{"purpose":"klantcontact"}}},"action":{"operation":"SelectFromColumns","resource":{"table":{"catalogName":"gold","schemaName":"uc05_client_360","tableName":"mart_uc05_client_360"}}}}}')
+    '{"input":{"context":{"identity":{"user":"platform.admin","groups":["platform_admin"]}},"action":{"operation":"SelectFromColumns","resource":{"table":{"catalogName":"gold","schemaName":"sales","tableName":"orders"}}}}}')
 echo "$r" | grep -q '"result": *true' \
-  && pass "crm_medewerker+klantcontact → allow=true" \
-  || fail "crm_medewerker+klantcontact: $r"
+  && pass "platform_admin → allow=true" \
+  || fail "platform_admin: $r"
 
-# --- 3. data_steward zonder purpose op uc05 → deny (DoD!) ------------
-log "data_steward ZONDER purpose op gold.uc05 → allow=false (DoD R-AVG-06)"
+# --- 3. data_steward mag niet schrijven → deny ---------------------------
+log "data_steward CreateTable op silver → allow=false (alleen data_engineer/platform_admin/smoketest schrijven)"
 r=$(curl_decide trino/allow \
-    '{"input":{"context":{"identity":{"user":"data.steward","groups":["data_steward"]}},"action":{"operation":"SelectFromColumns","resource":{"table":{"catalogName":"gold","schemaName":"uc05_client_360","tableName":"mart_uc05_client_360"}}}}}')
+    '{"input":{"context":{"identity":{"user":"data.steward","groups":["data_steward"]}},"action":{"operation":"CreateTable","resource":{"table":{"catalogName":"silver","schemaName":"sales","tableName":"orders"}}}}}')
 echo "$r" | grep -q '"result": *false' \
-  && pass "data_steward zonder purpose → allow=false (doelbinding-deny)" \
-  || fail "data_steward zonder purpose: $r"
+  && pass "data_steward write → allow=false" \
+  || fail "data_steward write: $r"
 
-# --- 4. crm_medewerker + bsn-kolom → columnMask (DoD!) ---------------
-log "crm_medewerker + bsn → columnMask (DoD R-AVG-07)"
+# --- 4. gebruiker zonder can_see_pii + bsn-kolom → columnMask (R-AVG-07) --
+log "gebruiker zonder rol + bsn → columnMask"
 r=$(curl_decide trino/columnMask \
-    '{"input":{"context":{"identity":{"user":"crm.medewerker","groups":["crm_medewerker"]}},"action":{"operation":"SelectFromColumns","resource":{"column":{"catalogName":"gold","schemaName":"uc05_client_360","tableName":"mart_uc05_client_360","columnName":"bsn"}}}}}')
-if echo "$r" | grep -q "concat('XXXXX', substr(bsn, 6, 4))"; then
-  pass "BSN gemaskeerd voor crm_medewerker"
+    '{"input":{"context":{"identity":{"user":"anon.reader","groups":[]}},"action":{"operation":"SelectFromColumns","resource":{"column":{"catalogName":"gold","schemaName":"sales","tableName":"customers","columnName":"bsn"}}}}}')
+if echo "$r" | grep -q "concat('XXXXXX', substr(bsn, 7, 3))"; then
+  pass "BSN gemaskeerd zonder can_see_pii"
 else
   fail "BSN-mask onverwacht: $r"
 fi
 
-# --- 5. wia_beoordelaar + regio AMS → rowFilter ----------------------
-log "wia_beoordelaar (regio=AMS) op silver.wia → rowFilter"
+# --- 5. geen row filters gedefinieerd → [] -------------------------------
+log "rowFilters op een willekeurige tabel → []"
 r=$(curl_decide trino/rowFilters \
-    '{"input":{"context":{"identity":{"user":"wia.beoordelaar","groups":["wia_beoordelaar"],"extraCredentials":{"regio":"ams"}}},"action":{"operation":"SelectFromColumns","resource":{"table":{"catalogName":"silver","schemaName":"wia","tableName":"aanvraag"}}}}}')
-if echo "$r" | grep -q "regio_code = 'AMS'"; then
-  pass "row-filter regio_code=AMS toegepast"
+    '{"input":{"context":{"identity":{"user":"data.steward","groups":["data_steward"]}},"action":{"operation":"SelectFromColumns","resource":{"table":{"catalogName":"silver","schemaName":"sales","tableName":"orders"}}}}}')
+if echo "$r" | grep -q '"result": *\[\]'; then
+  pass "geen row-filter"
 else
   fail "row-filter onverwacht: $r"
 fi
 
-# --- 6. crm_medewerker + diagnose → NULL-mask ------------------------
-log "crm_medewerker + diagnose-column → NULL-mask"
+# --- 6. data_steward + diagnose → NULL-mask ------------------------------
+log "data_steward + diagnose-column → NULL-mask"
 r=$(curl_decide trino/columnMask \
-    '{"input":{"context":{"identity":{"user":"crm.medewerker","groups":["crm_medewerker"]}},"action":{"operation":"SelectFromColumns","resource":{"column":{"catalogName":"sensitive","schemaName":"wajong","tableName":"dossier","columnName":"diagnose"}}}}}')
+    '{"input":{"context":{"identity":{"user":"data.steward","groups":["data_steward"]}},"action":{"operation":"SelectFromColumns","resource":{"column":{"catalogName":"sensitive","schemaName":"wajong","tableName":"dossier","columnName":"diagnose"}}}}}')
 if echo "$r" | grep -q '"expression": *"NULL"'; then
-  pass "diagnose gemaskeerd als NULL voor crm_medewerker"
+  pass "diagnose gemaskeerd als NULL voor data_steward"
 else
   fail "diagnose-mask onverwacht: $r"
 fi

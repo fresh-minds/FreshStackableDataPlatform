@@ -44,26 +44,6 @@
   "roles": {
     "realm": [
       {
-        "name": "wia_beoordelaar",
-        "description": "WIA-beoordelaar — toegang tot WIA-claim-velden in eigen regio."
-      },
-      {
-        "name": "ww_handhaver",
-        "description": "WW-handhaver — toegang tot WW-risk-data en handhavings-relevante kolommen."
-      },
-      {
-        "name": "wajong_arbeidsdeskundige",
-        "description": "Wajong-arbeidsdeskundige — toegang tot Wajong-dossier (incl. Sensitive Vault) met 4-eyes."
-      },
-      {
-        "name": "crm_medewerker",
-        "description": "CRM-medewerker — gemaskeerde BSN, geen medische data."
-      },
-      {
-        "name": "fez_analist",
-        "description": "FEZ-analist — financieel-aggregaten, geen PII."
-      },
-      {
         "name": "data_steward",
         "description": "Data steward — datakwaliteit, profiler, lineage."
       },
@@ -76,117 +56,16 @@
         "description": "Platform admin — break-glass, niet voor day-to-day."
       },
       {
-        "name": "researcher",
-        "description": "Researcher — alleen sandbox-zone (UC-09), geen productie-PII."
-      },
-      {
-        "name": "smz_planner",
-        "description": "SMZ planner — capaciteitsplanning UC-08."
-      },
-      {
-        "name": "proactief_dienstverlener",
-        "description": "Proactieve dienstverlener — UC-04 TW-eligibility-werklijst."
-      },
-      {
         "name": "csv_uploader",
         "description": "Mag CSV-bestanden uploaden naar uwv-staging/incoming/ via de portal. Mapt op MinIO-policy 'csv-uploader'."
+      },
+      {
+        "name": "platform_reader",
+        "description": "Read-only demo/reader rol — kan alle dashboards, catalogs, pipelines, logs en buckets bekijken (PII/medisch/IBAN gemaskeerd), maar niets activeren of wijzigen."
       }
     ]
   },
   "users": [
-    {
-      "username": "wia.beoordelaar",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "WIA",
-      "lastName": "Beoordelaar",
-      "email": "wia.beoordelaar@uwv-platform.local",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "uwv-dev-only-CHANGE-ME-Wia2026",
-          "temporary": false
-        }
-      ],
-      "realmRoles": [
-        "wia_beoordelaar"
-      ]
-    },
-    {
-      "username": "ww.handhaver",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "WW",
-      "lastName": "Handhaver",
-      "email": "ww.handhaver@uwv-platform.local",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "uwv-dev-only-CHANGE-ME-Ww2026",
-          "temporary": false
-        }
-      ],
-      "realmRoles": [
-        "ww_handhaver"
-      ]
-    },
-    {
-      "username": "wajong.arbeidsdeskundige",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "Wajong",
-      "lastName": "Arbeidsdeskundige",
-      "email": "wajong.arbeidsdeskundige@uwv-platform.local",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "uwv-dev-only-CHANGE-ME-Wajong2026",
-          "temporary": false
-        }
-      ],
-      "realmRoles": [
-        "wajong_arbeidsdeskundige"
-      ],
-      "requiredActions": [
-        "CONFIGURE_TOTP"
-      ]
-    },
-    {
-      "username": "crm.medewerker",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "CRM",
-      "lastName": "Medewerker",
-      "email": "crm.medewerker@uwv-platform.local",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "uwv-dev-only-CHANGE-ME-Crm2026",
-          "temporary": false
-        }
-      ],
-      "realmRoles": [
-        "crm_medewerker"
-      ]
-    },
-    {
-      "username": "fez.analist",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "FEZ",
-      "lastName": "Analist",
-      "email": "fez.analist@uwv-platform.local",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "uwv-dev-only-CHANGE-ME-Fez2026",
-          "temporary": false
-        }
-      ],
-      "realmRoles": [
-        "fez_analist"
-      ]
-    },
     {
       "username": "data.steward",
       "enabled": true,
@@ -260,58 +139,25 @@
       ]
     },
     {
-      "username": "researcher",
+      "username": "demo",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "UC09",
-      "lastName": "Researcher",
-      "email": "researcher@uwv-platform.local",
+      "firstName": "Demo",
+      "lastName": "Reader",
+      "email": "demo@uwv-platform.local",
       "credentials": [
         {
           "type": "password",
-          "value": "uwv-dev-only-CHANGE-ME-Researcher2026",
+          "value": "demo",
           "temporary": false
         }
       ],
       "realmRoles": [
-        "researcher"
-      ]
-    },
-    {
-      "username": "smz.planner",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "SMZ",
-      "lastName": "Planner",
-      "email": "smz.planner@uwv-platform.local",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "uwv-dev-only-CHANGE-ME-Smz2026",
-          "temporary": false
-        }
+        "platform_reader"
       ],
-      "realmRoles": [
-        "smz_planner"
-      ]
-    },
-    {
-      "username": "proactief.dienstverlener",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "Proactief",
-      "lastName": "Dienstverlener",
-      "email": "proactief.dienstverlener@uwv-platform.local",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "uwv-dev-only-CHANGE-ME-Pdv2026",
-          "temporary": false
-        }
-      ],
-      "realmRoles": [
-        "proactief_dienstverlener"
-      ]
+      "attributes": {
+        "policy": ["readonly"]
+      }
     },
     {
       "username": "service-account-om-access-bridge",
@@ -694,37 +540,8 @@
         "https://jupyter.uwv-platform.local"
       ],
       "attributes": {
-        "post.logout.redirect.uris": "https://platform.uwv-platform.local:8443/jupyter/*##https://platform.eu-sovereigndataplatform.com/jupyter/*##https://platform.freshstackable.com/jupyter/*##https://jupyter.uwv-platform.local:8443/*##https://jupyter.uwv-platform.local/*"
-      },
-      "defaultClientScopes": [
-        "web-origins",
-        "profile",
-        "roles",
-        "email"
-      ],
-      "fullScopeAllowed": true
-    },
-    {
-      "clientId": "multica",
-      "name": "UWV Platform — Multica",
-      "description": "OIDC-client voor de oauth2-proxy voor https://multica.uwv-platform.local — gates de Next.js bundle (front-door SSO). Multica's eigen email-code login draait nog op API-niveau.",
-      "enabled": true,
-      "protocol": "openid-connect",
-      "publicClient": false,
-      "secret": "uwv-dev-only-CHANGE-ME-multica-secret",
-      "standardFlowEnabled": true,
-      "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": false,
-      "redirectUris": [
-        "https://multica.uwv-platform.local:8443/oauth2/callback",
-        "https://multica.uwv-platform.local/oauth2/callback"
-      ],
-      "webOrigins": [
-        "https://multica.uwv-platform.local:8443",
-        "https://multica.uwv-platform.local"
-      ],
-      "attributes": {
-        "post.logout.redirect.uris": "https://multica.uwv-platform.local:8443/*##https://multica.uwv-platform.local/*"
+        "post.logout.redirect.uris": "https://platform.uwv-platform.local:8443/jupyter/*##https://platform.eu-sovereigndataplatform.com/jupyter/*##https://platform.freshstackable.com/jupyter/*##https://jupyter.uwv-platform.local:8443/*##https://jupyter.uwv-platform.local/*",
+        "access.token.lifespan": "28800"
       },
       "defaultClientScopes": [
         "web-origins",
@@ -735,28 +552,15 @@
       "fullScopeAllowed": true,
       "protocolMappers": [
         {
-          "name": "username-as-email",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-usermodel-property-mapper",
-          "consentRequired": false,
-          "config": {
-            "user.attribute": "username",
-            "claim.name": "email",
-            "jsonType.label": "String",
-            "id.token.claim": "true",
-            "access.token.claim": "true",
-            "userinfo.token.claim": "true"
-          }
-        },
-        {
-          "name": "audience-multica",
+          "name": "trino-audience",
           "protocol": "openid-connect",
           "protocolMapper": "oidc-audience-mapper",
           "consentRequired": false,
           "config": {
-            "included.client.audience": "multica",
-            "id.token.claim": "true",
-            "access.token.claim": "true"
+            "included.client.audience": "trino",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
           }
         }
       ]
@@ -1041,61 +845,6 @@
   ],
   "identityProviderMappers": [
     {
-      "name": "entra-group-wia-beoordelaar",
-      "identityProviderAlias": "entra",
-      "identityProviderMapper": "oidc-role-idp-mapper",
-      "config": {
-        "syncMode": "FORCE",
-        "claim": "groups",
-        "claim.value": "REPLACE_ME_GROUP_GUID_wia_beoordelaar",
-        "role": "wia_beoordelaar"
-      }
-    },
-    {
-      "name": "entra-group-ww-handhaver",
-      "identityProviderAlias": "entra",
-      "identityProviderMapper": "oidc-role-idp-mapper",
-      "config": {
-        "syncMode": "FORCE",
-        "claim": "groups",
-        "claim.value": "REPLACE_ME_GROUP_GUID_ww_handhaver",
-        "role": "ww_handhaver"
-      }
-    },
-    {
-      "name": "entra-group-wajong-arbeidsdeskundige",
-      "identityProviderAlias": "entra",
-      "identityProviderMapper": "oidc-role-idp-mapper",
-      "config": {
-        "syncMode": "FORCE",
-        "claim": "groups",
-        "claim.value": "REPLACE_ME_GROUP_GUID_wajong_arbeidsdeskundige",
-        "role": "wajong_arbeidsdeskundige"
-      }
-    },
-    {
-      "name": "entra-group-crm-medewerker",
-      "identityProviderAlias": "entra",
-      "identityProviderMapper": "oidc-role-idp-mapper",
-      "config": {
-        "syncMode": "FORCE",
-        "claim": "groups",
-        "claim.value": "REPLACE_ME_GROUP_GUID_crm_medewerker",
-        "role": "crm_medewerker"
-      }
-    },
-    {
-      "name": "entra-group-fez-analist",
-      "identityProviderAlias": "entra",
-      "identityProviderMapper": "oidc-role-idp-mapper",
-      "config": {
-        "syncMode": "FORCE",
-        "claim": "groups",
-        "claim.value": "REPLACE_ME_GROUP_GUID_fez_analist",
-        "role": "fez_analist"
-      }
-    },
-    {
       "name": "entra-group-data-steward",
       "identityProviderAlias": "entra",
       "identityProviderMapper": "oidc-role-idp-mapper",
@@ -1126,39 +875,6 @@
         "claim": "groups",
         "claim.value": "REPLACE_ME_GROUP_GUID_platform_admin",
         "role": "platform_admin"
-      }
-    },
-    {
-      "name": "entra-group-researcher",
-      "identityProviderAlias": "entra",
-      "identityProviderMapper": "oidc-role-idp-mapper",
-      "config": {
-        "syncMode": "FORCE",
-        "claim": "groups",
-        "claim.value": "REPLACE_ME_GROUP_GUID_researcher",
-        "role": "researcher"
-      }
-    },
-    {
-      "name": "entra-group-smz-planner",
-      "identityProviderAlias": "entra",
-      "identityProviderMapper": "oidc-role-idp-mapper",
-      "config": {
-        "syncMode": "FORCE",
-        "claim": "groups",
-        "claim.value": "REPLACE_ME_GROUP_GUID_smz_planner",
-        "role": "smz_planner"
-      }
-    },
-    {
-      "name": "entra-group-proactief-dienstverlener",
-      "identityProviderAlias": "entra",
-      "identityProviderMapper": "oidc-role-idp-mapper",
-      "config": {
-        "syncMode": "FORCE",
-        "claim": "groups",
-        "claim.value": "REPLACE_ME_GROUP_GUID_proactief_dienstverlener",
-        "role": "proactief_dienstverlener"
       }
     },
     {

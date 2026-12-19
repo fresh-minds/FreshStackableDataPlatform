@@ -47,7 +47,7 @@ DEFAULT_ARGS = {
     "execution_timeout": timedelta(minutes=20),
 }
 
-OM_INGESTION_IMAGE = "openmetadata/ingestion:1.12.8"
+OM_INGESTION_IMAGE = "openmetadata/ingestion:2.1.2"
 
 
 def _om_env_vars() -> list[V1EnvVar]:
@@ -60,8 +60,8 @@ def _om_env_vars() -> list[V1EnvVar]:
     return [
         # OM API sink — JWT van de ingestion-bot of een andere admin-bot.
         secret_env("OM_JWT_TOKEN", "openmetadata-admin", "jwtToken"),
-        # Trino source — `smoketest` is de technische bot-user (zie OPA-rules).
-        secret_env("TRINO_PASSWORD", "trino-static-users", "smoketest"),
+        # Trino source — read-only service account `openmetadata`.
+        secret_env("TRINO_OM_PASSWORD", "trino-static-users", "openmetadata"),
         # MinIO source — voor dbt-manifest read.
         secret_env("MINIO_SECRET_KEY", "minio-s3-credentials", "secretKey"),
         # Airflow + Superset metadata-DBs.
@@ -96,9 +96,12 @@ def _om_ingest_task(
         namespace="uwv-platform",
         image=OM_INGESTION_IMAGE,
         cmds=["bash", "-c"],
-        # envsubst rendert ${VAR}-references uit de YAML op runtime.
+        # Render the ${VAR} references of the YAML at runtime. Python, not
+        # envsubst: the ingestion image has no gettext since OM 2.x.
         arguments=[
-            f"envsubst < {workflow_yaml} > /tmp/run.yaml && "
+            "python -c 'import os, sys; "
+            "sys.stdout.write(os.path.expandvars(open(sys.argv[1]).read()))' "
+            f"{workflow_yaml} > /tmp/run.yaml && "
             f"metadata {subcommand} -c /tmp/run.yaml"
         ],
         env_vars=_om_env_vars(),
@@ -180,11 +183,10 @@ def build_om_ingest_dag() -> DAG:
         # Cap de parallelle fan-out na catalog — voorkomt dat 6 KPO-pods
         # tegelijk de shared Postgres / OM API saturate.
         max_active_tasks=3,
-        # uc11_full_setup triggert deze DAG op een verse cluster; zonder
-        # is_paused_upon_creation=False blijft die call queued op een paused
-        # DAG. catchup=False voorkomt backfill-explosie van het schema.
+        # Zonder is_paused_upon_creation=False blijft een trigger queued op een
+        # paused DAG. catchup=False voorkomt backfill-explosie van het schema.
         is_paused_upon_creation=False,
-        tags=["uwv", "governance", "openmetadata"],
+        tags=["governance", "openmetadata"],
     ) as dag:
         ingest_trino = _om_ingest_task(
             task_id="ingest_trino_catalog",

@@ -4,7 +4,7 @@ Operationele handleiding voor het draaien, monitoren, herstellen en uitbreiden
 van het UWV Reference Data Platform. Dekt cluster-lifecycle, component-
 healthchecks, 6 incident-scenario's, backup & restore (Postgres + MinIO +
 Keycloak), upgrade-procedures (operators, Helm-charts, dbt-packages,
-Kubernetes), synthetische data-reseed, OPA-policy-deploy, observability +
+Kubernetes), data-herladen, OPA-policy-deploy, observability +
 alert-tuning en compliance-evidence-collectie.
 
 ---
@@ -279,32 +279,104 @@ Statelos (geen PVC's, geen DB). Restore = `kubectl rollout restart`.
 
 ## 6. Upgrade-procedure
 
-### 6.1 Stackable-operators (26.3 → 27.x)
+### 6.1 Stackable-operators (26.3 → 26.7, done on the live ODAP cluster 2026-12-16)
 
-Volg de [Stackable release notes](https://docs.stackable.tech/home/stable/release_notes/)
-voor breaking changes per operator. Algemene flow:
+Read the release notes and the per-operator CHANGELOGs first. The operators (already in 26.3)
+maintain their own CRDs (`maintenance.customResourceDefinitions`),
+so a `helm upgrade` per operator also updates its CRD.
+
+What 26.7 changed for this platform:
+
+| Change | What to do |
+|---|---|
+| Typed database connections | AirflowCluster/SupersetCluster/HiveCluster get `clusterConfig.metadataDatabase.postgresql` (host, port, database, `credentialsSecretName` with `username` + `password`). Hive's `database` block is removed. |
+| Airflow `credentialsSecret` | renamed to `credentialsSecretName` (admin user only) |
+| Superset `SECRET_KEY` | the operator copies `connections.secretKey` from `credentialsSecret` into Secret `superset-secret-key` on the first reconcile. Keep the old key in place until then, or stored database passwords no longer decrypt. |
+| `SparkAppTemplate` CRD | becomes namespaced; delete `sparkapptemplates.spark.stackable.tech` before upgrading spark-k8s (no instances here) |
+| `configOverrides` | only known file names are accepted (ours already were) |
+| Chart `image.repository` | now the registry path (`oci.stackable.tech/sdp`); don't override it with a full image path |
+
+Procedure (one operator at a time, ~45 minutes in total):
 
 ```bash
-# 1. Bump versie in infrastructure/stackablectl/release.yaml
-sed -i 's/releaseVersion: "26\.3\.0"/releaseVersion: "27.0.0"/' \
-  infrastructure/stackablectl/release.yaml
-# en per operator-versie hetzelfde.
-
-# 2. Test in een k3d-mode:
-make clean && make deploy MODE=k3d
-
-# 3. Test smoke + e2e:
-make smoke
-make e2e
-
-# 4. Bump op cloud (eerst stackit, daarna aks):
-make deploy-platform MODE=stackit
-make smoke MODE=stackit
-
-# 5. Repo commit + tag:
-git commit -am "feat(stackable): upgrade to 27.0.0"
-git tag v0.7.0
+B=~/Documents/odap-backups/stackable-26.7-$(date +%Y%m%d)   # CRs, helm values, pg_dump of airflow/superset/hivemetastore
+kubectl -n uwv-platform apply -f <airflow|superset>-metadata-db-credentials Secrets   # see 01-secrets/dev-secrets.yaml
+kubectl delete crd sparkapptemplates.spark.stackable.tech
+for op in commons secret listener opa hive trino spark-k8s airflow superset; do
+  helm upgrade ${op}-operator oci://oci.stackable.tech/sdp-charts/${op}-operator \
+    --version 26.7.0 -n stackable-operators --wait   # listener: --set preset=stable-nodes
+  # hive/airflow/superset: right after their operator, merge-patch the CR to the
+  # new database format (a JSON patch "remove" of the old field is rejected)
+done
 ```
+
+Snags seen on the live cluster:
+- The Spark history server's StatefulSet changed an immutable field
+  (`Forbidden: updates to statefulset spec`). It is stateless (event logs
+  are in S3): `kubectl delete sts history-node-default`; the operator
+  recreates it.
+- The superset-operator rejected the old CR ("Missing field
+  metadataDatabase") just before the patch landed and did not retry:
+  `kubectl -n stackable-operators rollout restart deploy/superset-operator-deployment`.
+
+Checks afterwards: every cluster `Available=True`, all product images
+`*-stackable26.7.0`, `tests/smoke/0{1,2,6,8}*`, `10-om-access-bridge.sh`,
+`tests/integration/om-bridge-e2e.sh` and a DFU DAG run.
+
+### 6.1a Kubernetes in place: k3s 1.31 → 1.36 (done on the live ODAP cluster 2026-12-17)
+
+SDP 26.11 needs Kubernetes 1.33–1.37; 26.7 supports 1.31–1.36. So: first
+Kubernetes to 1.36 under 26.7, then the operators. No rebuild is needed:
+each k3d node is a container whose state lives in Docker volumes
+(`/var/lib/rancher/k3s`, `/var/lib/kubelet`, PVs in `uwv-platform-data`),
+and k3s itself is in the image's `/bin`.
+
+Kubernetes allows one minor version per step (1.32, 1.33, 1.34, 1.35, 1.36).
+Per step, with `rancher/k3s:<version>` pulled:
+
+```bash
+P=k3d-uwv-platform
+docker stop -t 60 $P-agent-0 $P-agent-1 && docker stop -t 60 $P-server-0
+tmp=$(docker create rancher/k3s:v1.36.7-k3s1)
+for n in server-0 agent-0 agent-1; do docker cp $tmp:/bin - | docker cp - $P-$n:/; done
+docker rm -v $tmp
+docker start $P-server-0     # wait for `kubectl get --raw /readyz`
+docker start $P-agent-0 $P-agent-1
+```
+
+Snags seen:
+- Do not use `k3d cluster stop/start` for this: `start` reads each node's
+  whole Docker log and hung ~20 minutes. The serverlb container stays up.
+- Agents started before the server's API answers give up, and k3d's
+  entrypoint never restarts k3s: `docker restart` the agent. The first start
+  on a new version can take ~5 minutes (database migration).
+- Docker hands out node IPs again on every start; start the nodes in the
+  same order (server, agent-0, agent-1) so they keep their IPs. An agent
+  that comes up with a changed IP can fail with "failed to find interface
+  with specified node ip": restart it.
+- containerd goes from 1.7 to 2.x on the way; imported images survive.
+- kubectl 1.36 prints the output of a short-lived `kubectl run --rm -i`
+  pod twice; the smoke tests use `tests/smoke/_kube_run.sh` instead.
+
+Backup first: stop the cluster and tar every node volume (the copy took
+~15 minutes for ~230 GB). Rollback = the old `/bin` from the old image plus
+the volumes.
+
+### 6.1b Stackable-operators 26.7 → 26.11 (done on the live ODAP cluster 2026-12-17)
+
+| Change | What to do |
+|---|---|
+| Product pods run with `runAsNonRoot: true` | Containers we add via `podOverrides` whose image runs as root fail with CreateContainerConfigError. Airflow's `cosmos-init` (python) and `manifest-decompress` (busybox) init containers now set `runAsUser: 1000` (plus `HOME=/tmp`, `PIP_NO_CACHE_DIR=1` for pip). |
+| OPA 1.12.3, Spark 3.5.8 removed | OPA → 1.20.2 (all policy tests pass), Spark history server → 4.1.3. Trino 477, Airflow 3.0.6, Superset 4.1.4 and Hive 3.1.3 still have 26.11 images. |
+| Spark history server StatefulSet | After the operator upgrade: `kubectl delete sts history-node-default --cascade=orphan`. It has no `reconciliationPaused`. |
+| SupersetCluster pause flag | lives at `spec.clusterConfig.clusterOperation`, not `spec.clusterOperation` |
+| TrinoCatalog `v1alpha2` | converted automatically by the operator's webhook (our catalogs are Delta Lake, unaffected) |
+| `envOverrides` now replace the operator's value | ours already matched what the pods got |
+
+Procedure: pause every stacklet (`reconciliationPaused: true`), `helm upgrade`
+the operators in the 6.1 order with `--version 26.11.0`, bump OPA/Spark, then
+resume one stacklet at a time (OPA, Hive, Trino, Airflow, Superset) and wait
+for `Available=True`.
 
 > **Belangrijk**: de Stackable-operator update produceert vaak rollende
 > restarts van Trino/Airflow/Hive. Plan een onderhoudsvenster.
@@ -356,39 +428,32 @@ Bij een minor-bump ALTIJD eerst in `dev-stackable-rg`, dan productie.
 
 ---
 
-## 7. Synthetische data herladen
+## 7. Data herladen
 
-```bash
-make seed
-```
+Er wordt geen synthetische demo-data meer meegeleverd. Data komt binnen via:
 
-Dit:
-1. Genereert 10k synthetische cliënten + bijbehorende entiteiten in `data-generation/output/`.
-2. Pusht ze als JSONL naar `s3://uwv-raw/<domain>/<entity>/dt=YYYY-MM-DD/`.
-3. Triggert dbt-run (in een Airflow-DAG) die silver + gold rebuilt.
+- **CSV-upload in de portal** → `incoming/<bron>/` in MinIO → DAG
+  `ingest_csv_<bron>` (zie [CSV-upload](handleidingen/csv-upload.md));
+- **Bestanden in `s3a://uwv-raw/<bron>/`** → DAG `bronze_watch` (per
+  bron-YAML met `mode: bronze_watch`);
+- **dbt** via de DAGs `silver_<domein>` / `gold_<use-case>_<mart>` (Cosmos).
 
 ### 7.1 Ingestion-debug-checklist
 
-Wanneer een `make seed` niet doorkomt tot in de marts:
-
 ```bash
-# 1. Staan de raw JSONL files in MinIO?
+# 1. Staan de raw files in MinIO?
 kubectl -n uwv-platform exec deploy/mc-pod -- mc ls local/uwv-raw/
 
-# 2. Heeft Airflow de seed-DAG getriggerd?
+# 2. Heeft de ingest-DAG gedraaid?
 kubectl -n uwv-platform exec sts/uwv-airflow-webserver-default -- \
-  airflow dags list-runs -d synthetic_data_load --state success --limit 1
+  airflow dags list-runs -d <dag_id> --state success --limit 1
 
 # 3. Zijn de bronze tabellen in Hive zichtbaar?
 kubectl -n uwv-platform exec sts/uwv-trino-coordinator-default -- \
-  trino --execute "SHOW TABLES IN bronze.uwv;"
-
-# 4. Heeft dbt de marts gebouwd?
-kubectl -n uwv-platform exec sts/uwv-trino-coordinator-default -- \
-  trino --execute "SELECT count(*) FROM gold.uc01_wia_funnel.fct_funnel;"
+  trino --execute "SHOW TABLES IN bronze.<schema>;"
 ```
 
-### 7.2 Volledige data-wipe + reseed
+### 7.2 Volledige data-wipe
 
 Soms wil je terug naar nul (bv. na schema-changes in een staging-model):
 
@@ -400,34 +465,12 @@ kubectl -n uwv-platform exec deploy/mc-pod -- bash -c '
   mc rm --recursive --force local/uwv-gold/
 '
 
-# Drop alle Hive-tabellen
+# Drop de Hive-schema's
 kubectl -n uwv-platform exec sts/uwv-trino-coordinator-default -- \
-  trino --execute "DROP SCHEMA bronze.uwv CASCADE; ..."
-
-# Reseed
-make seed
-make dbt-build-uc11
+  trino --execute "DROP SCHEMA bronze.<schema> CASCADE; ..."
 ```
 
-### 7.3 Spark streaming-bronze stuck
-
-Als `streaming-bronze` SparkApplication blijft hangen (zie ook
-[`platform/08-spark/apps/streaming-bronze.yaml`](../platform/08-spark/apps/streaming-bronze.yaml)
-header — momenteel uitgeschakeld in `kustomization.yaml`):
-
-```bash
-# Driver + executor pods inspecteren
-kubectl -n uwv-platform get pods -l spark-app-name=streaming-bronze
-kubectl -n uwv-platform logs <driver-pod> --tail=200
-
-# Force restart: delete CR + opnieuw applyen
-kubectl -n uwv-platform delete sparkapplication streaming-bronze
-kubectl apply -k platform/08-spark/
-```
-
-> **MEMORY note** (uit `MEMORY.md`): `deleteOnTermination: false` laat
-> zombie pods achter — gebruik `kubectl get pods` om ze handmatig op te
-> ruimen.
+Daarna de ingest- en transform-DAGs opnieuw triggeren.
 
 ---
 
@@ -545,7 +588,7 @@ landt.
 | R-BIO-23 (3-2-1 backup) | Postgres backup CronJob + off-cluster mirror | `kubectl -n uwv-data get cronjob postgres-backup` |
 | R-NIS2-03 (supply chain) | SBOM per release | GitHub Actions: artifact `sbom-*.cdx.json` per build |
 | R-NIS2-04 (incident detect) | Alert-pipeline + runbook §9 | `make alert-test` |
-| AI Act art. 11 (DPIA) | Per UC met `risk_tier: hoog` | `docs/use-cases/uc02-wajong-ai.md` etc. — DPIA-link in frontmatter |
+| AI Act art. 11 (DPIA) | Per UC met `risk_tier: hoog` | De use-case-spec — DPIA-link in frontmatter |
 
 ### 10.2 Evidence-pakket genereren
 

@@ -16,6 +16,8 @@
 #
 # Skipt elegant als JupyterHub nog niet gedeployd is.
 set -euo pipefail
+# shellcheck source=_kube_run.sh
+source "$(dirname "$0")/_kube_run.sh"
 
 pass() { printf '\033[1;32m  OK\033[0m  %s\n' "$*"; }
 fail() { printf '\033[1;31m  FAIL\033[0m %s\n' "$*" >&2; exit 1; }
@@ -58,10 +60,11 @@ else
   fail "Hub /hub/health gaf onverwacht: ${HEALTH_CODE:-leeg}"
 fi
 
-# 3. configurable-http-proxy /api/v1 (root proxies to Hub which 302s to /hub/login)
+# 3. configurable-http-proxy /api/v1 (root proxies to Hub which 302s to /hub/login).
+# Do not follow the redirect: it may point at an https URL.
 log "configurable-http-proxy proxy-target 200/302 (port 8000)"
 PROXY_CODE=$(kubectl -n "$NS" exec "$POD" -c hub -- \
-               python -c "import urllib.request as u; r=u.urlopen('http://127.0.0.1:8000', timeout=5); print(r.status)" \
+               python -c "import http.client as h; c=h.HTTPConnection('127.0.0.1', 8000, timeout=5); c.request('GET', '/'); print(c.getresponse().status)" \
                2>/dev/null || true)
 if [[ "$PROXY_CODE" =~ ^(200|302)$ ]]; then
   pass "proxy :8000 actief (status=$PROXY_CODE)"
@@ -128,7 +131,7 @@ pass "RBAC voor Hub + singleuser correct opgezet"
 
 # 10. Keycloak realm answers OIDC discovery (sanity)
 log "Keycloak realm 'uwv' OIDC-discovery"
-KC=$(kubectl -n uwv-auth run kc-jupyter-check-$RANDOM \
+KC=$(smoke_kubectl_run -n uwv-auth run kc-jupyter-check-$RANDOM \
        --image=curlimages/curl:8.10.1 --rm -i --restart=Never --quiet -- \
        curl -fsSL --max-time 10 \
          "http://keycloak.uwv-auth.svc.cluster.local/realms/uwv/.well-known/openid-configuration" \
@@ -154,7 +157,7 @@ else
   fi
   IMG=$(kubectl -n "$NS" get deployment "$DEP" -o jsonpath='{.spec.template.spec.containers[?(@.name=="hub")].env[?(@.name=="SINGLEUSER_IMAGE")].value}')
   [[ -z "$IMG" ]] && IMG="uwv-platform/jupyter-kernel:dev"
-  KERNEL_OUT=$(kubectl -n "$NS" run kernel-smoketest \
+  KERNEL_OUT=$(smoke_kubectl_run -n "$NS" run kernel-smoketest \
                  --image="$IMG" --image-pull-policy=IfNotPresent \
                  --restart=Never --rm -i --quiet --command -- \
                  python -c "import uwv_lab; print('uwv_lab', 'OK', list(uwv_lab.env().keys())[:3])" \

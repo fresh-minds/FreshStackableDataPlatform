@@ -1,0 +1,7 @@
+# Pinned: the image is rebuilt from these (build-and-load.sh).
+mcp==2.3.0
+trino==0.341.0
+PyJWT[crypto]==2.15.1
+httpx==0.29.0
+PyYAML==6.0.5
+uvicorn==0.58.0

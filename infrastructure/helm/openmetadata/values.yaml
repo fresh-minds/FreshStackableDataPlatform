@@ -4,7 +4,7 @@
 # Hergebruikt de gedeelde Postgres (uwv-data) en deelt het OpenSearch-
 # cluster met Vector (uwv-meta).
 #
-# Chart: open-metadata/openmetadata (huidig geïnstalleerd: 1.12.8)
+# Chart: open-metadata/openmetadata (huidig geïnstalleerd: 2.1.2)
 #
 # OIDC / SSO koppeling
 # --------------------
@@ -45,10 +45,11 @@ openmetadata:
           secretRef: mysql-secrets               # chart-template hardcoded naam
           secretKey: openmetadata-mysql-password # idem
 
-    # Externe OpenSearch (gedeeld met Vector)
+    # Eigen OpenSearch 3.x (release opensearch-om). OM 2.1 eist >= 3.4; de
+    # gedeelde log-OpenSearch (`opensearch-uwv`, 2.x) is daarvoor te oud.
     elasticsearch:
       enabled: true
-      host: opensearch-uwv.uwv-meta.svc.cluster.local
+      host: opensearch-om.uwv-meta.svc.cluster.local
       port: 9200
       scheme: http
       searchType: opensearch
@@ -180,6 +181,13 @@ extraEnvs:
       -Djavax.net.ssl.trustStore=/shared-truststore/cacerts
       -Djavax.net.ssl.trustStorePassword=changeit
       -Djava.net.preferIPv4Stack=true
+  # OpenMetadata >= 2.1 requires a provider name for custom-oidc, or the UI
+  # stops at "Authentication configuration is missing required fields:
+  # providerName". The chart has no value for it. This seeds a fresh install
+  # only: afterwards the setting lives in the database (openmetadata_settings,
+  # authenticationConfiguration), which wins over the environment.
+  - name: CUSTOM_OIDC_AUTHENTICATION_PROVIDER_NAME
+    value: "Keycloak"
 
 resources:
   requests:

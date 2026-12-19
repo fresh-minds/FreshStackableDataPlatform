@@ -34,7 +34,13 @@ primary:
       memory: 256Mi
     limits:
       cpu: 1000m
-      memory: 1Gi
+      memory: 2Gi
+
+  # 100 (the default) ran out once OpenMetadata 2.x arrived: its Flowable
+  # workflow engine opens its own connection pools next to the main one,
+  # and Hive Metastore alone keeps ~40 idle connections.
+  extendedConfiguration: |
+    max_connections = 250
 
   persistence:
     enabled: true

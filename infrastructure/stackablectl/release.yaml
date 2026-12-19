@@ -1,43 +1,43 @@
-# Stackable Data Platform 26.3 release pin.
+# Stackable Data Platform 26.11 release pin.
 #
 # Toepassen:
 #   stackablectl operator install --release-file infrastructure/stackablectl/release.yaml
 #
 # Documentatie versie-compatibiliteit:
-#   https://docs.stackable.tech/home/stable/release-notes/release-26-3.html
+#   https://docs.stackable.tech/home/stable/release-notes/release-26-7.html
 #
 # Per operator één regel; alle versies zijn gepind voor reproduceerbare deploys.
 # Updates: bewust en via PR (R-BIO-19 change management, R-NIS2-03 supply chain).
 
-releaseName: uwv-platform-26.3
-releaseVersion: 26.3.0
+releaseName: uwv-platform-26.11
+releaseVersion: 26.11.0
 
 products:
   airflow:
-    operatorVersion: 26.3.0
+    operatorVersion: 26.11.0
   commons:
-    operatorVersion: 26.3.0
+    operatorVersion: 26.11.0
   hive:
-    operatorVersion: 26.3.0
-  # kafka / nifi / zookeeper operators are disabled — UC11 uses S3 raw zone
+    operatorVersion: 26.11.0
+  # kafka / nifi / zookeeper operators are disabled — ingestion uses the S3 raw zone
   # + Spark file-source streaming i.p.v. een message bus. Re-enable indien
   # je een Kafka- of NiFi-CR herintroduceert (zie git history voor laatste
   # werkende manifests in platform/04-zookeeper, /06-kafka, /07-nifi).
   # kafka:
-  #   operatorVersion: 26.3.0
+  #   operatorVersion: 26.11.0
   listener:
-    operatorVersion: 26.3.0
+    operatorVersion: 26.11.0
   # nifi:
-  #   operatorVersion: 26.3.0
+  #   operatorVersion: 26.11.0
   opa:
-    operatorVersion: 26.3.0
+    operatorVersion: 26.11.0
   secret:
-    operatorVersion: 26.3.0
+    operatorVersion: 26.11.0
   spark-k8s:
-    operatorVersion: 26.3.0
+    operatorVersion: 26.11.0
   superset:
-    operatorVersion: 26.3.0
+    operatorVersion: 26.11.0
   trino:
-    operatorVersion: 26.3.0
+    operatorVersion: 26.11.0
   # zookeeper:
-  #   operatorVersion: 26.3.0
+  #   operatorVersion: 26.11.0

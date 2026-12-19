@@ -1,0 +1,45 @@
+# Added to the generated Ossie semantic model by export.py.
+#
+# dbt's semantic layer marks the quarterly counts as non-additive over time
+# (MetricFlow takes the last quarter). Ossie 0.3 has no construct for that
+# ("semi-additive selection" is out of scope, core-spec relational_semantics
+# 5.3), so ossie-dbt drops every metric built on such a measure. These are the
+# same metrics written as plain Ossie SQL, valid per quarter; ai_context tells
+# consumers (nao, other tools) to keep quarter_start_date in the grouping.
+ai_context: >
+  GitHub Innovation Graph statistics for European economies, per calendar quarter.
+  developers, repositories, organizations and pushers are quarterly snapshots: always
+  group or filter by quarter_start_date and never sum them across quarters; for "now",
+  use the latest quarter. git_pushes is the only count that may be summed over time.
+  "EU" in economy_developers is the EU27 aggregate. Ratios are percentages unless named
+  per_1000.
+metrics:
+  - name: developers
+    expression: {sql: "SUM(country_quarter_activity.developers)"}
+    description: Open source developers (glossary OpenSourceEurope.OpenSourceDeveloper). Per quarter.
+    ai_context: "Semi-additive: group by country_quarter_activity.quarter_start_date or filter one quarter."
+  - name: eu27_developers
+    expression: {sql: "SUM(CASE WHEN country.eu_member THEN country_quarter_activity.developers END)"}
+    description: Developers in the 27 EU member states. Per quarter.
+    ai_context: "Semi-additive over quarters. Equals economy_developers for economy 'EU' up to rounding in the source."
+  - name: repositories
+    expression: {sql: "SUM(country_quarter_activity.repositories)"}
+    description: Repositories with activity in the quarter. Per quarter.
+  - name: organizations
+    expression: {sql: "SUM(country_quarter_activity.organizations)"}
+    description: Organisations with activity in the quarter. Per quarter.
+  - name: developers_per_1000_inhabitants
+    expression: {sql: "1000.0 * SUM(country_quarter_activity.developers) / SUM(country_quarter_activity.population)"}
+    description: Developer density (glossary OpenSourceEurope.DeveloperDensity). Per quarter.
+  - name: economy_developers
+    expression: {sql: "SUM(economy_developers.economy_developers)"}
+    description: Developers of the EU27 aggregate and the comparison economies. Per quarter.
+  - name: license_pushers
+    expression: {sql: "SUM(license_mix_eu.license_pushers)"}
+    description: EU27 pushers per license family. Per quarter.
+  - name: permissive_license_share_pct
+    expression: {sql: "100.0 * SUM(CASE WHEN license_mix_eu.license_family = 'Permissive' THEN license_mix_eu.license_pushers END) / SUM(license_mix_eu.license_pushers)"}
+    description: Share of EU27 pushers on permissively licensed repositories (%). Per quarter.
+  - name: language_pushers
+    expression: {sql: "SUM(language_trends_eu.language_pushers)"}
+    description: EU27 pushers per programming language. Per quarter.

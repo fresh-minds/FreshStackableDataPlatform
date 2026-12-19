@@ -157,7 +157,7 @@ policies:
           - "s3:ListMultipartUploadParts"
       # 1b. WRITE — legacy bron-specifieke CSV-staging (mc CLI / Airflow watcher).
       # Behouden zodat `mc cp … incoming/<bron>/…` blijft werken voor
-      # bestaande klanttevredenheid/focus_billing flows.
+      # bestaande bron-specifieke flows.
       - effect: Allow
         resources:
           - "arn:aws:s3:::uwv-staging/incoming/*"
@@ -191,8 +191,8 @@ policies:
           - "s3:ListBucket"
       # 4. READ — alleen-lezen op processed-archief, eigen uploads + alle
       # bronze/silver/gold. Maakt "Inkijken"-sectie in portal werkend.
-      # Let op: omvat de hele data-lake; voor productie zou je per use-case
-      # een eigen policy maken zodat een UC-12-uploader geen UC-11-PII kan zien.
+      # Let op: omvat de hele data-lake; voor production zou je per use-case
+      # een eigen policy maken zodat een uploader geen PII van een andere use-case kan zien.
       - effect: Allow
         resources:
           - "arn:aws:s3:::uwv-staging/processed/*"

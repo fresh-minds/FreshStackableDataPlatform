@@ -4,6 +4,11 @@
 # warm, daarna delete. Voor audit-logs (`uwv-logs-audit-*`) houden we 7 jaar.
 #
 # Wordt eenmalig toegepast via een Job na OpenSearch-bootstrap.
+#
+# No rollover: Vector writes one index per day (logs-YYYY.MM.DD) without a
+# rollover alias, so a rollover action fails ("Missing rollover_alias") and
+# leaves every index stuck in "hot" forever. Until 2026-12-16 nothing was
+# ever deleted. Ages count from index creation, i.e. the log day.
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -19,9 +24,7 @@ data:
         "states": [
           {
             "name": "hot",
-            "actions": [
-              {"rollover": {"min_index_age": "1d", "min_size": "5gb"}}
-            ],
+            "actions": [],
             "transitions": [{"state_name": "warm", "conditions": {"min_index_age": "7d"}}]
           },
           {
@@ -51,9 +54,7 @@ data:
         "states": [
           {
             "name": "hot",
-            "actions": [
-              {"rollover": {"min_index_age": "7d", "min_size": "10gb"}}
-            ],
+            "actions": [],
             "transitions": [{"state_name": "warm", "conditions": {"min_index_age": "30d"}}]
           },
           {
@@ -103,15 +104,25 @@ spec:
                 sleep 5
               done
 
-              echo "Apply app-logs ILM"
-              curl -fsS -X PUT "$OS_URL/_plugins/_ism/policies/uwv-app-logs" \
-                -H "Content-Type: application/json" \
-                -d @/policies/app-logs-policy.json
-
-              echo "Apply audit-logs ILM"
-              curl -fsS -X PUT "$OS_URL/_plugins/_ism/policies/uwv-audit-logs" \
-                -H "Content-Type: application/json" \
-                -d @/policies/audit-logs-policy.json
+              # Create, or update an existing policy: a plain PUT on an
+              # existing policy is refused (409) without its seq_no.
+              put_policy() {
+                name=$1; file=$2; q=""
+                cur=$(curl -sS "$OS_URL/_plugins/_ism/policies/$name" || true)
+                seq=$(echo "$cur" | sed -n 's/.*"_seq_no":\([0-9]*\).*/\1/p')
+                term=$(echo "$cur" | sed -n 's/.*"_primary_term":\([0-9]*\).*/\1/p')
+                [ -n "$seq" ] && q="?if_seq_no=$seq&if_primary_term=$term"
+                echo "Apply $name ILM${q:+ (update)}"
+                curl -fsS -X PUT "$OS_URL/_plugins/_ism/policies/$name$q" \
+                  -H "Content-Type: application/json" -d @"$file"
+                echo
+              }
+              put_policy uwv-app-logs /policies/app-logs-policy.json
+              put_policy uwv-audit-logs /policies/audit-logs-policy.json
+              # Indices keep the policy version they were attached with; to
+              # move existing ones to a new version run (deletes indices
+              # past the delete age on the next ISM cycles):
+              #   POST _plugins/_ism/change_policy/logs-* {"policy_id":"uwv-app-logs"}
 
               echo "ILM-policies toegepast."
           volumeMounts:

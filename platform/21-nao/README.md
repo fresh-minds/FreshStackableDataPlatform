@@ -49,26 +49,7 @@ so the agent can read every use-case mart without declaring a per-query
 purpose (it isn't doelbinding-aware). This is a deliberate trade-off: nao runs
 under a standing analytical (sturingsinfo/beleid) mandate. The *hard* limits
 still bite — read-only, no PII/medical/bankrekening columns (OPA column
-masks), silver+gold only (no bronze/sensitive), and a distinct audit principal
-separate from `nanitics-observer`.
-
----
-
-## How this differs from `17-multica` and `19-nanitics-observatory`
-
-Three agent-flavoured components on this platform, three different lanes:
-
-|                | **17 — Multica**                          | **19 — Nanitics**                    | **21 — nao (this)**                      |
-|----------------|-------------------------------------------|--------------------------------------|------------------------------------------|
-| Lane           | Dev-loop / build-time                     | Runtime / inside-the-platform        | **Analytics loop / user-facing**         |
-| What runs      | Postgres (pgvector) + Go backend + Next.js| FastAPI + Nanitics SDK               | Bun TS backend + Python FastAPI sidecar  |
-| Where agents run | On developer laptops                   | In-cluster                           | In-cluster                               |
-| Audience       | Engineers assigning tasks to coding agents| Engineers debugging agent traces     | **Business / data users asking questions** |
-| Talks to       | Coding agents on laptops (JWT)            | Azure AI Foundry, Multica events     | LLM (Anthropic/OpenAI/…) + Trino         |
-
-"What's our gold-zone WIA payout rate by month?" — nao.
-"Write a dbt model that produces that table" — Multica (assigns to Claude Code).
-"Why did the last agent run hang?" — Nanitics.
+masks), silver+gold only (no bronze/sensitive), and its own audit principal.
 
 ---
 
@@ -94,8 +75,7 @@ platform/21-nao/
 ```
 
 Mode overlays under `platform-overlays/{aks,stackit}/21-nao/` patch only
-the hostname, the cert-issuer, and the BETTER_AUTH_URL — same shape as
-the `17-multica` overlays.
+the hostname, the cert-issuer, and the BETTER_AUTH_URL.
 
 ---
 
@@ -184,5 +164,3 @@ Roughly **0.5 vCPU / 1 GB RAM** request, ~2 vCPU / 2.5 GB limit, plus
 - Spike notes: see the chat transcript on this branch — Trino connector
   verified at the source-code level, single-container supervisord layout
   verified by a local `docker run`.
-- Lane comparison memo for Multica vs Nanitics:
-  `docs/explorations/multica-vs-nanitics.md` (existing).

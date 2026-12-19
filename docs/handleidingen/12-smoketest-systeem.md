@@ -75,18 +75,17 @@ Het `profiles.yml` haalt credentials uit env-vars (mounted via secret-operator).
 trino --user smoketest --catalog gold --execute "SELECT 1"
 
 # tests/smoke/05-dbt-runs.sh
-dbt build --select +mart_uc01_wia_funnel_daily
+dbt build --select +<mart>
 
 # tests/smoke/08-opa-decisions.sh
 # verifieert dat OPA accept/deny correct werkt
 ```
 
-### 3.3 Synthetische data laden
+### 3.3 Testdata laden
 
-```bash
-# data-generation/seed.py via Airflow seed-DAG
-python -m data_generation.seed --rows 10000 --user smoketest
-```
+Er wordt geen synthetische demo-data meegeleverd. Laad testdata via een
+CSV-upload in de portal of door bestanden in `s3a://uwv-raw/<bron>/` te
+zetten (zie [runbook § 7](../runbook.md#7-data-herladen)).
 
 ---
 
@@ -97,7 +96,7 @@ python -m data_generation.seed --rows 10000 --user smoketest
 | Metric | Verwacht | Alert-threshold |
 |---|---|---|
 | `smoketest` queries per uur | < 200 | > 500 = mogelijk runaway-job |
-| `smoketest` access tot `silver/wia/aanvraag` | dagelijks 1-5x | > 50/dag = pipeline-loop |
+| `smoketest` access tot `silver/<domein>/<tabel>` | dagelijks 1-5x | > 50/dag = pipeline-loop |
 | Failed auth voor `smoketest` | 0 | > 0 = secret-rotation issue |
 | Decision-log entries `smoketest` op `gold.*` | normaal | sudden spike = onderzoeken |
 

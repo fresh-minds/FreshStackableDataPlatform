@@ -73,7 +73,7 @@ spec:
           restartPolicy: OnFailure
           containers:
             - name: sync
-              image: openmetadata/ingestion:1.5.7
+              image: openmetadata/ingestion:2.1.2
               command: ["bash", "-c"]
               args:
                 - "python /config/om_to_opa_sync.py"

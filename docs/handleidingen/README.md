@@ -17,36 +17,23 @@ opgesplitst per rol. Elke rol heeft zijn eigen handleiding met:
 
 ## Overzicht van rollen
 
-Het platform onderscheidt **11 menselijke rollen** + **1 systeemrol**, gemodelleerd
+Het platform onderscheidt **3 menselijke rollen** + **1 systeemrol**, gemodelleerd
 in [`infrastructure/helm/keycloak/realm-uwv.json`](../../infrastructure/helm/keycloak/realm-uwv.json)
 en [`opa-policies-src/data/uwv_role_mappings.json`](../../opa-policies-src/data/uwv_role_mappings.json).
-
-### Business-rollen (eindgebruikers)
-
-| # | Rol | Domein | Handleiding |
-|---|---|---|---|
-| 1 | WIA-beoordelaar | AG / WIA | [01-wia-beoordelaar.md](01-wia-beoordelaar.md) |
-| 2 | WW-handhaver | WW | [02-ww-handhaver.md](02-ww-handhaver.md) |
-| 3 | Wajong-arbeidsdeskundige | AG / Wajong | [03-wajong-arbeidsdeskundige.md](03-wajong-arbeidsdeskundige.md) |
-| 4 | CRM-medewerker | CRM / Klantcontact | [04-crm-medewerker.md](04-crm-medewerker.md) |
-| 5 | FEZ-analist | Financiën | [05-fez-analist.md](05-fez-analist.md) |
-| 6 | SMZ-planner | Sociaal-medische zaken | [06-smz-planner.md](06-smz-planner.md) |
-| 7 | Proactief dienstverlener | Toeslagenwet (proactief) | [07-proactief-dienstverlener.md](07-proactief-dienstverlener.md) |
-| 8 | Researcher | Onderzoek (sandbox) | [08-researcher.md](08-researcher.md) |
 
 ### Technische rollen (platform-team)
 
 | # | Rol | Verantwoordelijkheid | Handleiding |
 |---|---|---|---|
-| 9 | Data-steward | Datakwaliteit, governance, lineage | [09-data-steward.md](09-data-steward.md) |
-| 10 | Data-engineer | Pipelines, ingestion, transformaties | [10-data-engineer.md](10-data-engineer.md) |
-| 11 | Platform-admin | Cluster, security, break-glass | [11-platform-admin.md](11-platform-admin.md) |
+| 1 | Data-steward | Datakwaliteit, governance, lineage | [09-data-steward.md](09-data-steward.md) |
+| 2 | Data-engineer | Pipelines, ingestion, transformaties | [10-data-engineer.md](10-data-engineer.md) |
+| 3 | Platform-admin | Cluster, security, break-glass | [11-platform-admin.md](11-platform-admin.md) |
 
 ### Systeemrol
 
 | # | Rol | Functie | Handleiding |
 |---|---|---|---|
-| 12 | Smoketest | Service-account voor automated tests + dbt-runs | [12-smoketest-systeem.md](12-smoketest-systeem.md) |
+| 4 | Smoketest | Service-account voor automated tests + dbt-runs | [12-smoketest-systeem.md](12-smoketest-systeem.md) |
 
 ---
 
@@ -65,7 +52,7 @@ rollen achter elkaar:
 | Term | Uitleg |
 |---|---|
 | **Catalog** | Trino-namespace die overeenkomt met een datazone: `bronze`, `silver`, `gold`, `sensitive`, `sandbox`. |
-| **Schema** | Domein binnen een catalog, bv. `silver.wia` of `gold.uc01_wia_funnel`. |
+| **Schema** | Domein binnen een catalog, bv. `silver.<domein>` of `gold.<use-case>`. |
 | **OPA** | Open Policy Agent — bepaalt bij elke query wie wat mag zien. |
 | **Doelbinding** | De wettelijke taak waarvoor data verwerkt mag worden. Toegang vereist een geldig doel. |
 | **PII** | Persoonlijk Identificeerbare Informatie (BSN, naam, geboortedatum, adres). |

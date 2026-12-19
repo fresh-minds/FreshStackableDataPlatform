@@ -21,60 +21,13 @@ require_context
 log "Rendering Trino catalogs (TABLE_FORMAT=${TABLE_FORMAT:-from-config})"
 python3 "$ROOT/scripts/render-trino-catalogs.py"
 
-# Spark-jobs sync — kustomize kan niet uit ../../<dir> laden zonder
-# load-restrictor=None, dus we kopieren naar platform/08-spark/scripts/.
-log "Syncing spark-jobs/ -> platform/08-spark/scripts/"
-mkdir -p "$ROOT/platform/08-spark/scripts"
-cp "$ROOT/spark-jobs/streaming_files_to_lakehouse.py" "$ROOT/platform/08-spark/scripts/"
-cp "$ROOT/spark-jobs/lib/lakehouse_io.py"             "$ROOT/platform/08-spark/scripts/"
-# WIA bronze→silver→gold demo (parallel-Spark-pad naast dbt).
-cp "$ROOT/spark-jobs/seed_bronze_wia.py"              "$ROOT/platform/08-spark/scripts/"
-cp "$ROOT/spark-jobs/batch_silver_wia.py"             "$ROOT/platform/08-spark/scripts/"
-cp "$ROOT/spark-jobs/batch_gold_wia.py"               "$ROOT/platform/08-spark/scripts/"
-
-# Bootstrap dev-placeholder secrets for layers that need them. Same pattern
-# as the om-bridge target in the Makefile: only generate if missing, so a
-# re-run never clobbers real values. Skipping these would crash 17-multica
-# on first apply (Postgres + backend deployments reference the secrets).
-log "Multica: ensure dev-placeholder secrets exist (idempotent)"
-kubectl create namespace uwv-platform --dry-run=client -o yaml | kubectl apply -f - >/dev/null
-if ! kubectl -n uwv-platform get secret multica-postgres >/dev/null 2>&1; then
-  PG_PW=$(openssl rand -hex 24)
-  kubectl -n uwv-platform create secret generic multica-postgres \
-    --from-literal=POSTGRES_PASSWORD="$PG_PW"
-  kubectl -n uwv-platform create secret generic multica-backend \
-    --from-literal=JWT_SECRET="$(openssl rand -hex 32)" \
-    --from-literal=DATABASE_URL="postgres://multica:${PG_PW}@multica-postgres:5432/multica?sslmode=disable"
-  ok "multica-postgres + multica-backend secrets seeded (dev values)"
-else
-  log "multica secrets already present — skipping seed"
-fi
-
-# Out-of-band secrets for 19-nanitics-observatory and 20-multica-daemon.
-# These CANNOT be auto-seeded (Foundry key is the operator's Azure asset;
-# Multica PAT must be minted in the UI). Warn loudly if missing so the
-# operator knows the watcher / daemon pods will crash-loop until they
-# are provisioned — but don't fail the deploy, since the rest of the
-# platform comes up independently and the pods recover on their own
-# once the Secrets land.
-check_optional_secret() {
-  local name="$1" component="$2" hint="$3"
-  if ! kubectl -n uwv-platform get secret "$name" >/dev/null 2>&1; then
-    warn "${component}: Secret '${name}' not found — pod will crash-loop until provisioned. ${hint}"
-  fi
-}
-check_optional_secret "nanitics-azure-foundry" "19-nanitics-observatory" \
-  "See platform/19-nanitics-observatory/secret.yaml for the kubectl create command."
-check_optional_secret "multica-daemon-auth" "20-multica-daemon" \
-  "Mint a PAT in Multica UI (Settings → API Tokens), then platform/20-multica-daemon/secret-token.yaml has the kubectl recipe."
-
 # Volgorde van applicatie. Per directory een README.md (TODO fase 2+).
 LAYERS=(
   "platform/00-namespaces"
   "platform/01-secrets"
   "platform/02-authentication"
   "platform/03-storage"
-  # 04-zookeeper, 06-kafka, 07-nifi disabled — UC11 leest uit s3a://uwv-raw/
+  # 04-zookeeper, 06-kafka, 07-nifi disabled — ingestie leest uit s3a://uwv-raw/
   "platform/05-hive-metastore"
   "platform/08-spark"
   "platform/09-trino"
@@ -85,20 +38,12 @@ LAYERS=(
   "platform/14-monitoring"
   "platform/15-portal"
   "platform/16-jupyter"
-  "platform/17-multica"
-  "platform/19-nanitics-observatory"
-  "platform/20-multica-daemon"
 )
 # NB: 18-om-access-bridge is NOT in this LAYERS array — it needs the OM
 # JWT seeded into its Secret before deploy, plus a Keycloak-client +
 # OM-subscription setup pass. We call `make deploy-om-bridge` at the
 # end of this script (after openmetadata-admin secret exists). Set
 # SKIP_OM_BRIDGE=1 to opt out.
-#
-# 19-nanitics-observatory and 20-multica-daemon land here despite needing
-# out-of-band secrets, because the secrets can't be auto-seeded (operator
-# decisions) and the pods give clear error messages while waiting. The
-# check_optional_secret calls above surface the warning at deploy time.
 
 for layer in "${LAYERS[@]}"; do
   if [[ ! -d "$ROOT/$layer" ]]; then
@@ -191,9 +136,12 @@ if kubectl -n stackable-operators get secret secret-provisioner-tls-ca >/dev/nul
     kubectl -n uwv-platform delete configmap uwv-ca-bundle --ignore-not-found >/dev/null
     kubectl -n uwv-platform create configmap uwv-ca-bundle \
       --from-file=ca.crt="$TMP/combined.crt" >/dev/null
-    kubectl -n uwv-meta delete configmap uwv-ca-bundle --ignore-not-found >/dev/null
-    kubectl -n uwv-meta create configmap uwv-ca-bundle \
-      --from-file=ca.crt="$TMP/combined.crt" >/dev/null
+    # uwv-data: the postgres-backup CronJob uploads to MinIO over TLS.
+    for ns in uwv-meta uwv-data; do
+      kubectl -n "$ns" delete configmap uwv-ca-bundle --ignore-not-found >/dev/null
+      kubectl -n "$ns" create configmap uwv-ca-bundle \
+        --from-file=ca.crt="$TMP/combined.crt" >/dev/null
+    done
     n=$(grep -c "BEGIN CERT" "$TMP/combined.crt")
     printf '\033[1;32mOK\033[0m uwv-ca-bundle bevat nu %s certs (Mozilla + UWV + Stackable)\n' "$n"
     # Roll workloads die de bundle mounten, zodat hun proces de nieuwe file
@@ -316,7 +264,7 @@ T=$(curl -fsS -d "client_id=admin-cli" -d "username=kcadmin" -d "password=uwv-de
 [ -z "$T" ] && { echo "Keycloak admin login faalde"; exit 0; }
 A="Authorization: Bearer $T"
 KC=http://localhost:8080
-for u in platform.admin wia.beoordelaar wajong.arbeidsdeskundige data.engineer; do
+for u in platform.admin data.engineer; do
   KCUID=$(curl -fsS -H "$A" "$KC/admin/realms/uwv/users?username=$u" 2>/dev/null | grep -oE "\"id\":\"[^\"]*\"" | head -1 | cut -d"\"" -f4)
   [ -z "$KCUID" ] && continue
   curl -sS -X PUT -H "$A" -H "Content-Type: application/json" "$KC/admin/realms/uwv/users/$KCUID" \
@@ -467,13 +415,7 @@ log "Unpause UWV DAGs (governance/ingest/transform/maintenance)"
 # `exec` failure here aborts the whole script. Use a `Ready` check.
 if kubectl -n uwv-platform wait --for=condition=Ready pod/uwv-airflow-scheduler-default-0 --timeout=1s >/dev/null 2>&1; then
   kubectl -n uwv-platform exec uwv-airflow-scheduler-default-0 -c airflow -- bash -c '
-for dag in bronze_watch \
-           silver_persoon silver_polisadm silver_ww silver_wia \
-           silver_wajong silver_zw silver_crm silver_fez silver_klantcontact \
-           gold_uc01_wia_funnel gold_uc04_tw_eligibility gold_uc05_client_360 \
-           gold_uc06_lastprognose gold_uc07_dq_polisadm gold_uc09_reint_effect \
-           gold_uc_klant_tev_klanttevredenheid \
-           governance_om_ingest bewaartermijn_enforcer lakehouse_maintenance; do
+for dag in bronze_watch governance_om_ingest bewaartermijn_enforcer lakehouse_maintenance; do
   airflow dags unpause "$dag" >/dev/null 2>&1 || true
 done
 echo "DAGs unpaused (skipped any that don'\''t exist yet — parse delay is normal)"

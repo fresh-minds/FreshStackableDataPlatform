@@ -59,14 +59,8 @@ desktop.ini
 tmp/
 .cache/
 
-# Generated synthetic data (regenerate via Makefile)
-data-generation/output/
-
 # Generated Trino catalog manifests (rendered uit *.yaml.tmpl)
 platform/09-trino/catalogs/rendered/
-
-# Synced spark-jobs (gekopieerd vanuit spark-jobs/ door deploy-platform.sh)
-platform/08-spark/scripts/
 
 # Terraform (Azure / AKS)
 infrastructure/azure/terraform/.terraform/
@@ -91,6 +85,7 @@ infrastructure/stackit/terraform/kubeconfig.yaml
 
 # Azure SP credentials
 scripts/azure/env.sh
+scripts/freshminds/env.sh
 
 # Azure App Service Domain contact info (contains PII)
 *-contact.json

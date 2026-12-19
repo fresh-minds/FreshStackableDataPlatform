@@ -43,7 +43,7 @@ def check_yml(path: Path, required: list[str]) -> list[str]:
     violations: list[str] = []
     for model in data.get("models", []):
         meta = model.get("meta") or {}
-        # Sta toe dat schema.yml een `placeholder: true` flag heeft (UC-02 etc.)
+        # Sta toe dat schema.yml een `placeholder: true` flag heeft (spec-only models)
         if meta.get("placeholder"):
             continue
         for field in required:

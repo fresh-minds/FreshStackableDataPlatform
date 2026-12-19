@@ -1,0 +1,274 @@
+{
+  "name": "DataAccessRequestTaskWorkflow",
+  "displayName": "Data Access Request Task Workflow",
+  "description": "Lifecycle for Data Access Request tasks on the open-source edition, which ships the task type but not this workflow. The asset's owners review; the requester can never approve (TaskAuthorPolicy). After approval, om-access-bridge grants access in Keycloak/OPA and moves the task to Granted (markAsGranted). Revoking or expiring goes through ManualRevoke so the bridge removes the grant before the task closes. The bridge files each request with its bot as reviewer, which is what allows it to resolve those transitions. Managed by om-access-bridge (platform/18-om-access-bridge/app/workflows/DataAccessRequestTaskWorkflow.json).",
+  "config": {
+    "storeStageStatus": true,
+    "autoAssignOwners": true
+  },
+  "trigger": {
+    "type": "noOp",
+    "config": {},
+    "output": [
+      "relatedEntity",
+      "updatedBy"
+    ]
+  },
+  "nodes": [
+    {
+      "type": "startEvent",
+      "subType": "startEvent",
+      "name": "RequestSubmitted",
+      "displayName": "Request submitted"
+    },
+    {
+      "type": "userTask",
+      "subType": "userApprovalTask",
+      "name": "ReviewStage",
+      "displayName": "Review",
+      "config": {
+        "assignees": {
+          "addReviewers": true,
+          "addOwners": true,
+          "candidates": [],
+          "emptyAssigneeStrategy": "assignAdmins"
+        },
+        "approvalThreshold": 1,
+        "rejectionThreshold": 1,
+        "stageId": "review",
+        "stageDisplayName": "Review",
+        "taskStatus": "Open",
+        "assigneeStrategy": "owners-and-assignees",
+        "transitionMetadata": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "targetStageId": "approved",
+            "targetTaskStatus": "Approved",
+            "formRef": "approve",
+            "requiresComment": false
+          },
+          {
+            "id": "reject",
+            "label": "Reject",
+            "targetStageId": "rejected",
+            "targetTaskStatus": "Rejected",
+            "resolutionType": "Rejected",
+            "formRef": "reject",
+            "requiresComment": true
+          }
+        ]
+      },
+      "inputNamespaceMap": {
+        "relatedEntity": "global"
+      }
+    },
+    {
+      "type": "userTask",
+      "subType": "userApprovalTask",
+      "name": "ApprovedStage",
+      "displayName": "Approved – awaiting grant",
+      "config": {
+        "assignees": {
+          "addReviewers": true,
+          "addOwners": true,
+          "candidates": [],
+          "emptyAssigneeStrategy": "assignAdmins"
+        },
+        "approvalThreshold": 1,
+        "rejectionThreshold": 1,
+        "stageId": "approved",
+        "stageDisplayName": "Approved – awaiting grant",
+        "taskStatus": "Approved",
+        "assigneeStrategy": "owners-and-assignees",
+        "transitionMetadata": [
+          {
+            "id": "markAsGranted",
+            "label": "Mark as granted",
+            "targetStageId": "granted",
+            "targetTaskStatus": "Granted"
+          },
+          {
+            "id": "revoke",
+            "label": "Revoke",
+            "targetStageId": "revoked",
+            "targetTaskStatus": "Revoked",
+            "resolutionType": "Revoked",
+            "formRef": "revoke",
+            "requiresComment": true
+          }
+        ]
+      },
+      "inputNamespaceMap": {
+        "relatedEntity": "global"
+      }
+    },
+    {
+      "type": "userTask",
+      "subType": "userApprovalTask",
+      "name": "GrantedStage",
+      "displayName": "Granted",
+      "config": {
+        "assignees": {
+          "addReviewers": true,
+          "addOwners": true,
+          "candidates": [],
+          "emptyAssigneeStrategy": "assignAdmins"
+        },
+        "approvalThreshold": 1,
+        "rejectionThreshold": 1,
+        "stageId": "granted",
+        "stageDisplayName": "Granted",
+        "taskStatus": "Granted",
+        "assigneeStrategy": "owners-and-assignees",
+        "transitionMetadata": [
+          {
+            "id": "revoke",
+            "label": "Revoke",
+            "targetStageId": "revoking",
+            "targetTaskStatus": "ManualRevoke",
+            "formRef": "revoke",
+            "requiresComment": true
+          },
+          {
+            "id": "expire",
+            "label": "Expire",
+            "targetStageId": "expiring",
+            "targetTaskStatus": "ManualRevoke"
+          }
+        ]
+      },
+      "inputNamespaceMap": {
+        "relatedEntity": "global"
+      }
+    },
+    {
+      "type": "userTask",
+      "subType": "userApprovalTask",
+      "name": "RevokingStage",
+      "displayName": "Revoking",
+      "config": {
+        "assignees": {
+          "addReviewers": true,
+          "addOwners": true,
+          "candidates": [],
+          "emptyAssigneeStrategy": "assignAdmins"
+        },
+        "approvalThreshold": 1,
+        "rejectionThreshold": 1,
+        "stageId": "revoking",
+        "stageDisplayName": "Revoking",
+        "taskStatus": "ManualRevoke",
+        "assigneeStrategy": "owners-and-assignees",
+        "transitionMetadata": [
+          {
+            "id": "markAsRevoked",
+            "label": "Mark as revoked",
+            "targetStageId": "revoked",
+            "targetTaskStatus": "Revoked",
+            "resolutionType": "Revoked"
+          }
+        ]
+      },
+      "inputNamespaceMap": {
+        "relatedEntity": "global"
+      }
+    },
+    {
+      "type": "userTask",
+      "subType": "userApprovalTask",
+      "name": "ExpiringStage",
+      "displayName": "Expiring",
+      "config": {
+        "assignees": {
+          "addReviewers": true,
+          "addOwners": true,
+          "candidates": [],
+          "emptyAssigneeStrategy": "assignAdmins"
+        },
+        "approvalThreshold": 1,
+        "rejectionThreshold": 1,
+        "stageId": "expiring",
+        "stageDisplayName": "Expiring",
+        "taskStatus": "ManualRevoke",
+        "assigneeStrategy": "owners-and-assignees",
+        "transitionMetadata": [
+          {
+            "id": "markAsExpired",
+            "label": "Mark as expired",
+            "targetStageId": "expired",
+            "targetTaskStatus": "Expired",
+            "resolutionType": "Expired"
+          }
+        ]
+      },
+      "inputNamespaceMap": {
+        "relatedEntity": "global"
+      }
+    },
+    {
+      "type": "endEvent",
+      "subType": "endEvent",
+      "name": "RejectedEnd",
+      "displayName": "Rejected"
+    },
+    {
+      "type": "endEvent",
+      "subType": "endEvent",
+      "name": "RevokedEnd",
+      "displayName": "Revoked"
+    },
+    {
+      "type": "endEvent",
+      "subType": "endEvent",
+      "name": "ExpiredEnd",
+      "displayName": "Expired"
+    }
+  ],
+  "edges": [
+    {
+      "from": "RequestSubmitted",
+      "to": "ReviewStage"
+    },
+    {
+      "from": "ReviewStage",
+      "to": "ApprovedStage",
+      "condition": "approve"
+    },
+    {
+      "from": "ReviewStage",
+      "to": "RejectedEnd",
+      "condition": "reject"
+    },
+    {
+      "from": "ApprovedStage",
+      "to": "GrantedStage",
+      "condition": "markAsGranted"
+    },
+    {
+      "from": "ApprovedStage",
+      "to": "RevokedEnd",
+      "condition": "revoke"
+    },
+    {
+      "from": "GrantedStage",
+      "to": "RevokingStage",
+      "condition": "revoke"
+    },
+    {
+      "from": "GrantedStage",
+      "to": "ExpiringStage",
+      "condition": "expire"
+    },
+    {
+      "from": "RevokingStage",
+      "to": "RevokedEnd",
+      "condition": "markAsRevoked"
+    },
+    {
+      "from": "ExpiringStage",
+      "to": "ExpiredEnd",
+      "condition": "markAsExpired"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+# k3d overlay for platform/11-airflow.
+#
+# Demo/test-mode: Airflow 3's SimpleAuthManager met all_admins=True — géén
+# login, iedere bezoeker is admin. De FAB/Keycloak-OIDC-machinerie (zie
+# webserver-config.yaml) blijft in de manifests staan maar wordt met deze
+# auth-manager niet geladen; terugdraaien = deze overlay weghalen.
+#
+# Waarom niet AUTH_ROLE_PUBLIC zoals bij Superset: de Airflow 3 React-SPA
+# eist een `_token` JWT-cookie voor /ui/* en /api/v2/* — anonieme
+# FAB-sessies krijgen die nooit, dus daar blijft een login-redirect.
+# SimpleAuthManager's all_admins geeft het JWT wél zonder credentials.
+#
+# ALLEEN lokaal (k3d): stackit/aks houden de normale OIDC-flow. Iedereen die
+# de tailnet-URL kan bereiken is hiermee effectief admin.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../platform/11-airflow
+patches:
+  - target:
+      group: airflow.stackable.tech
+      kind: AirflowCluster
+      name: uwv-airflow
+    patch: |-
+      - op: add
+        path: /spec/webservers/envOverrides/AIRFLOW__CORE__AUTH_MANAGER
+        value: "airflow.api_fastapi.auth.managers.simple.simple_auth_manager.SimpleAuthManager"
+      - op: add
+        path: /spec/webservers/envOverrides/AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS
+        value: "True"
+      # De no-login redirect (/auth/token/login) stuurt naar [api] base_url;
+      # die moet de freshminds-host zijn, anders bounce'n tailnet-bezoekers
+      # naar het onbereikbare .local. Alleen de webserver — de scheduler
+      # houdt .local zodat de afgeleide execution-API-URL voor task-pods
+      # (uwv-ca-vertrouwd) niet wijzigt. Gevolg: de Airflow-UI werkt alleen
+      # op de poortloze freshminds-URL (SPA-calls zijn anders cross-origin).
+      - op: replace
+        path: /spec/webservers/envOverrides/AIRFLOW__API__BASE_URL
+        value: "https://platform.freshminds.freshstackable.com/airflow"

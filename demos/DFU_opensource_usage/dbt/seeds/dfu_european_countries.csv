@@ -1,0 +1,32 @@
+iso2_code,country_name,region,eu_member,population_2024
+AT,Austria,Western Europe,true,9159000
+BE,Belgium,Western Europe,true,11832000
+BG,Bulgaria,Eastern Europe,true,6445000
+HR,Croatia,Southern Europe,true,3862000
+CY,Cyprus,Southern Europe,true,934000
+CZ,Czechia,Eastern Europe,true,10901000
+DK,Denmark,Northern Europe,true,5961000
+EE,Estonia,Northern Europe,true,1375000
+FI,Finland,Northern Europe,true,5604000
+FR,France,Western Europe,true,68402000
+DE,Germany,Western Europe,true,83445000
+GR,Greece,Southern Europe,true,10397000
+HU,Hungary,Eastern Europe,true,9585000
+IE,Ireland,Northern Europe,true,5271000
+IT,Italy,Southern Europe,true,58990000
+LV,Latvia,Northern Europe,true,1872000
+LT,Lithuania,Northern Europe,true,2886000
+LU,Luxembourg,Western Europe,true,672000
+MT,Malta,Southern Europe,true,563000
+NL,Netherlands,Western Europe,true,17943000
+PL,Poland,Eastern Europe,true,36621000
+PT,Portugal,Southern Europe,true,10640000
+RO,Romania,Eastern Europe,true,19064000
+SK,Slovakia,Eastern Europe,true,5425000
+SI,Slovenia,Southern Europe,true,2124000
+ES,Spain,Southern Europe,true,48620000
+SE,Sweden,Northern Europe,true,10552000
+NO,Norway,Northern Europe,false,5550000
+IS,Iceland,Northern Europe,false,384000
+CH,Switzerland,Western Europe,false,8962000
+GB,United Kingdom,Northern Europe,false,68300000

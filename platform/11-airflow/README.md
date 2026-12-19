@@ -22,12 +22,13 @@ platform/11-airflow/
 ├── ingress.yaml
 ├── dags/                        # DAG-aanroeperfiles — alleen factory-calls
 │   ├── ingest_bronze_watch.py
-│   ├── transform_silver_per_domain.py     # genereert silver_<domain> × 8
-│   ├── transform_gold_per_usecase.py      # genereert gold_<uc>_<name> × 6
+│   ├── transform_silver_per_domain.py     # genereert silver_<domain> per bron-domein
+│   ├── transform_gold_per_usecase.py      # genereert gold_<uc>_<name> per ACTIVE_USE_CASES-entry
 │   ├── governance_om_ingest.py
 │   ├── bewaartermijn_enforcer.py
 │   ├── lakehouse_maintenance.py
-│   └── synthetic_data_load.py
+│   ├── ingest_csv_batch.py
+│   └── convert_to_delta.py
 ├── include/                     # importable factories + helpers
 │   ├── sources_loader.py        # YAML → SourceSpec dataclass
 │   ├── datasets.py              # bronze://, silver://, gold:// URI-conventies
@@ -35,10 +36,10 @@ platform/11-airflow/
 │   ├── k8s_helpers.py
 │   ├── bronze_factory.py
 │   ├── silver_factory.py        # Cosmos DbtDag op tag:<domain> tag:staging
-│   ├── gold_factory.py          # Cosmos DbtDag op tag:uc<NN>
+│   ├── gold_factory.py          # Cosmos DbtDag op tag:<use-case-id>
 │   └── governance_factory.py
 ├── sources/                     # YAML — single source of truth per bron
-│   ├── persoon.yml … fez.yml    # 8 bestanden
+│   └── (leeg)                   # één <bron>.yml per bron
 ├── jobs/
 │   └── dbt-manifest-job.yaml    # genereert manifest.json voor Cosmos
 └── tests/
@@ -50,18 +51,17 @@ platform/11-airflow/
 | DAG | Trigger | Wat |
 |---|---|---|
 | `bronze_watch` | every 5 min | Per bron: SELECT count + max(kafka_ts) op `bronze.uwv.<table>` afgelopen 24u. Bij niet-leeg en streaming-mode binnen drempel: outlet `Dataset("bronze://uwv/<table>")`. |
-| `silver_<domain>` (× 8) | bronze-Dataset van die bron | Cosmos rendert `dbt run+test --select tag:<domain> tag:staging`. Eén Airflow-task per dbt-model. Outlet: `Dataset("silver://<domain>/<entity>")`. |
-| `gold_<uc>_<name>` (× 6) | silver-Datasets van alle benodigde bronnen | Cosmos rendert `dbt run+test --select tag:uc<NN>`. UC-05 wacht op 6 silver-Datasets vóór run. |
+| `silver_<domain>` (per domein) | bronze-Dataset van die bron | Cosmos rendert `dbt run+test --select tag:<domain> tag:staging`. Eén Airflow-task per dbt-model. Outlet: `Dataset("silver://<domain>/<entity>")`. |
+| `gold_<uc>_<name>` (per use-case) | silver-Datasets van alle benodigde bronnen | Cosmos rendert `dbt run+test --select tag:<uc>`. |
 | `governance_om_ingest` | hourly | OpenMetadata: Trino-catalog → dbt-artifacts (sequentieel). |
 | `bewaartermijn_enforcer` | daily | R-AVG-08 enforcer (ongewijzigd). |
 | `lakehouse_maintenance` | daily | OPTIMIZE/VACUUM per bronze-tabel (Delta of Iceberg afhankelijk van `TABLE_FORMAT`). |
-| `synthetic_data_load` | manueel | Past dezelfde Kubernetes Job toe als `make seed`. |
 
-**Totaal**: 1 bronze-watch + 8 silver + 6 gold + 1 governance + 3 ops = **19 DAGs**.
+**Standaard** (zonder bronnen/use-cases): `bronze_watch`, `governance_om_ingest`, `retention_period_enforcer`, `lakehouse_maintenance` en `convert_to_delta`. Silver-, gold- en CSV-ingest-DAGs verschijnen zodra je bronnen en use-cases registreert.
 
 ## Een nieuwe bron toevoegen
 
-1. Voeg `sources/<name>.yml` toe (kopieer een bestaande als template).
+1. Voeg `sources/<name>.yml` toe (zie `include/sources_loader.py` voor de velden).
 2. Schrijf het dbt-staging-model in `dbt/models/staging/<name>/stg_<name>_<entity>.sql` + schema.yml met tag `["staging", "<name>", ...]`.
 3. `make airflow-manifest` — re-rendert `dbt-manifest` ConfigMap.
 4. `kubectl apply -k platform/11-airflow/` — herlaadt ConfigMaps.
@@ -114,10 +114,9 @@ UWV_SOURCES_DIR=$PWD/sources PYTHONPATH=$PWD/include \
   python3 -m pytest tests/
 
 # Wat de test dekt:
-#   - 8 YAMLs parsen tot SourceSpec
+#   - alle YAMLs parsen tot SourceSpec
 #   - Geen duplicate topics / bronze-tabellen
 #   - Dataset-URIs goed gevormd
-#   - UC-05 heeft 6 silver-deps (anti-regressietest)
 #   - DAG-files importen (vereist airflow op host)
 #   - Cosmos-availability check
 ```

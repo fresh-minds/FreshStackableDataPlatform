@@ -46,6 +46,10 @@ prometheus:
 
 # Grafana
 grafana:
+  # Grafana serves from /grafana (serve_from_sub_path below); plain /metrics
+  # redirects to the public root URL and the scrape failed.
+  serviceMonitor:
+    path: /grafana/metrics
   enabled: true
   adminPassword: "uwv-dev-only-CHANGE-ME-2026"
   persistence:

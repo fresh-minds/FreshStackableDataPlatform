@@ -10,10 +10,14 @@
 #   4. SHOW CATALOGS via static-auth user retourneert minimaal: bronze, silver, gold, sensitive
 #   5. SELECT 1 werkt
 set -euo pipefail
+# shellcheck source=_kube_run.sh
+source "$(dirname "$0")/_kube_run.sh"
 
 NS="${NS:-uwv-platform}"
 SMOKE_USER="${SMOKE_USER:-smoketest}"
-SMOKE_PASSWORD="${SMOKE_PASSWORD:-uwv-dev-only-CHANGE-ME-Smoke2026}"
+# Default: the live password from Secret trino-static-users.
+SMOKE_PASSWORD="${SMOKE_PASSWORD:-$(kubectl -n "$NS" get secret trino-static-users \
+  -o jsonpath="{.data.$SMOKE_USER}" | base64 -d)}"
 
 log()  { printf '\033[1;34m  ==>\033[0m %s\n' "$*"; }
 pass() { printf '\033[1;32m  OK\033[0m  %s\n' "$*"; }
@@ -45,7 +49,7 @@ pass "ConfigMap opa-trino-bundle correct gelabeld"
 
 # 3. OPA decision endpoint
 log "OPA decision endpoint /v1/data/trino/allow"
-opa_result=$(kubectl -n "$NS" run opa-smoke-$RANDOM \
+opa_result=$(smoke_kubectl_run -n "$NS" run opa-smoke-$RANDOM \
   --image=curlimages/curl:8.10.1 --rm -i --restart=Never --quiet -- \
   curl -fsS --max-time 10 \
     -H 'Content-Type: application/json' \
@@ -59,7 +63,7 @@ else
 fi
 
 # Anonymous user → moet deny krijgen
-opa_anon=$(kubectl -n "$NS" run opa-smoke-anon-$RANDOM \
+opa_anon=$(smoke_kubectl_run -n "$NS" run opa-smoke-anon-$RANDOM \
   --image=curlimages/curl:8.10.1 --rm -i --restart=Never --quiet -- \
   curl -fsS --max-time 10 \
     -H 'Content-Type: application/json' \
@@ -74,14 +78,30 @@ fi
 
 # Stackable 26.3 trino-server image bundles geen CLI meer; query via REST
 # (stdin-streamed python helper, gebruikt alleen stdlib in de trino-pod).
-# Trino-cluster heeft `authentication: []` (geen password-auth), dus alleen
-# X-Trino-User; geen TRINO_PASSWORD doorgeven.
+# Trino authenticates every caller since 2026-12-17 (password for service
+# accounts, Keycloak JWT for people).
 TRINO_HELPER="$(dirname "$0")/_trino_query.py"
-trino_exec() {
+trino_exec() {   # sql [user] [password]
   kubectl -n "$NS" exec -i statefulset/uwv-trino-coordinator-default -c trino -- \
-    env TRINO_USER="$SMOKE_USER" TRINO_SERVER="https://localhost:8443" \
+    env TRINO_USER="${2:-$SMOKE_USER}" TRINO_PASSWORD="${3-$SMOKE_PASSWORD}" \
+    TRINO_SERVER="https://localhost:8443" ${4:+TRINO_AS_USER="$4"} \
     python3 - "$1" <"$TRINO_HELPER"
 }
+
+# 3b. Authentication is enforced
+log "Authentication enforced"
+if trino_exec "SELECT 1" "$SMOKE_USER" "" >/dev/null 2>&1; then
+  fail "query without a password was accepted"
+fi
+pass "no credentials: refused"
+if trino_exec "SELECT 1" "$SMOKE_USER" "wrong-password" >/dev/null 2>&1; then
+  fail "query with a wrong password was accepted"
+fi
+pass "wrong password: refused"
+if trino_exec "SELECT 1" "$SMOKE_USER" "$SMOKE_PASSWORD" "data.steward" >/dev/null 2>&1; then
+  fail "smoketest could act as data.steward (impersonation)"
+fi
+pass "acting as another user: refused"
 
 # 4. SHOW CATALOGS via REST
 log "SHOW CATALOGS via static-auth"

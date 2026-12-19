@@ -12,6 +12,8 @@ Spark-jobs, dbt-modellen en Airflow-DAGs.
 
 ---
 
+--8<-- "_snippets/url-modes.md"
+
 ## 1. Wat doet jouw rol?
 
 Je bouwt en onderhoudt de datastromen van bron tot mart. Je gebruikt het
@@ -30,12 +32,12 @@ platform om:
 
 | Applicatie | Wat doe je daar? | URL |
 |---|---|---|
-| **Apache Airflow** | DAGs maken, runs monitoren | https://airflow.uwv-platform.local |
+| **Apache Airflow** | DAGs maken, runs monitoren | https://airflow.uwv-platform.local:8443 |
 | **dbt CLI** | Lokaal of in CI | terminal |
 | **kubectl + k9s** | Spark-jobs, pod-status, Hive Metastore | terminal |
-| **Apache Superset** | Eigen build-dashboards reviewen | https://superset.uwv-platform.local |
-| **OpenMetadata** | Service-config, lineage publishing | https://openmetadata.uwv-platform.local |
-| **MinIO Console** | Bucket-debugging | https://minio.uwv-platform.local |
+| **Apache Superset** | Eigen build-dashboards reviewen | https://superset.uwv-platform.local:8443 |
+| **OpenMetadata** | Service-config, lineage publishing | https://openmetadata.uwv-platform.local:8443 |
+| **MinIO Console** | Bucket-debugging | https://minio.uwv-platform.local:8443 |
 
 - NiFi-flows worden as-code beheerd in `nifi-flows/templates/` en geïmporteerd via `kubectl port-forward` (zie `nifi-flows/templates/delta/README.md`).
 - dbt en Airflow benaderen Trino in-cluster; voor ad-hoc debug: `kubectl -n uwv-platform port-forward svc/uwv-trino-coordinator 8443:8443`.
@@ -50,7 +52,7 @@ platform om:
 |---|---|---|
 | `bronze` | **JIT** — moet aanvragen | Via Trino, alleen na ticket-id in PR/PR-comment |
 | `silver`, `gold` | **Indirect** — via dbt-runs en CI | Niet direct queryen voor business-doel |
-| `sensitive`, `sandbox` | **Nee** | Alleen domein-rollen / researcher |
+| `sensitive`, `sandbox` | **Nee** | Alleen via een data-access-grant |
 
 ### 3.2 JIT-procedure
 
@@ -72,10 +74,10 @@ zuinig: **kijk niet meer dan nodig**.
 
 **Scenario.** Beleid vraagt om data van een nieuw bronsysteem `xyz`.
 
-1. **Ontwerp**: schrijf een mini-spec in `docs/use-cases/uc-xyz.md` (entiteiten, classificatie, doelbinding, bewaartermijn).
+1. **Ontwerp**: schrijf een mini-spec voor de use-case (entiteiten, classificatie, doelbinding, bewaartermijn).
 2. **NiFi-flow**: kopieer template `nifi-flows/templates/delta/source-xyz/` aan, pas processors aan.
 3. **Kafka-topic**: definieer `uwv.xyz.event` in `platform/06-kafka/topics.yaml`.
-4. **Spark-job**: voeg `streaming-bronze-xyz.yaml` toe; gebruik helper `lakehouse_io.write_delta()`.
+4. **Spark-job** (optioneel): voeg een `SparkApplication` toe; lees `TABLE_FORMAT` uit env (zie `platform/08-spark/README.md`).
 5. **Schema in HMS**: `CREATE TABLE bronze.uwv.xyz_events (...) USING DELTA LOCATION 's3a://uwv-bronze/xyz/'`.
 6. **dbt-stg**: `dbt/models/staging/stg_xyz.sql` met basisvalidatie.
 7. **OPA-update**: voeg purpose toe in `data/uwv_role_mappings.json::resource_purposes`.
@@ -110,7 +112,7 @@ version: 2
 models:
   - name: mart_xyz_daily
     meta:
-      eigenaar: data.steward@uwv-platform.local
+      eigenaar: data.steward@uwv-platform.local:8443
       domain: xyz
       legal_basis: art_6_1e
       doelbinding: [sturingsinfo]
@@ -127,12 +129,12 @@ Run: `dbt run --select mart_xyz_daily && dbt test --select mart_xyz_daily`.
 
 ### 4.3 Workflow C — Streaming-job debuggen
 
-**Scenario.** Spark-job hangt in `streaming-bronze-wia`.
+**Scenario.** Spark-job hangt in `streaming-bronze`.
 
 1. `kubectl get sparkapp -n uwv-platform`
 2. `kubectl logs -n uwv-platform <driver-pod>`
 3. Spark UI port-forwarden:
-   ```
+   ```bash
    kubectl port-forward -n uwv-platform svc/spark-streaming-ui 4040:4040
    ```
    Open http://localhost:4040
@@ -166,7 +168,7 @@ Hive-metastore lock.
 Stel: een dbt-test faalt met `IBAN format invalid`. Je wilt zien hoe de
 ruwe IBAN binnenkomt vanuit bronze.
 
-1. Open ticket: "TICKET-1234: debug iban-validatie WIA-aanvraag, bronze toegang 4u"
+1. Open ticket: "TICKET-1234: debug iban-validatie in bronze, bronze toegang 4u"
 2. Platform-admin keurt goed
 3. Query met ticket-id:
    ```sql

@@ -1,7 +1,7 @@
 # RBAC voor DAGs die SparkApplications launchen via een kubectl-pod
 # (KubernetesPodOperator + bitnami/kubectl image).
 #
-# Eerste gebruiker: transform_wia_spark.py (silver_wia + gold_wia tasks).
+# Voor eigen DAGs die een SparkApplication starten (`kubectl apply` + status-poll).
 #
 # We binden de KPO-pod aan een dedicated `spark-launcher` SA i.p.v. de
 # namespace-default — die laatste heeft geen K8s-API-rechten. De alternative

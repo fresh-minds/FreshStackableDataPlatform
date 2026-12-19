@@ -1,0 +1,106 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: litellm
+  namespace: odap-platform
+  annotations:
+    cert-manager.io/cluster-issuer: platform-issuer
+    nginx.ingress.kubernetes.io/proxy-body-size: "25m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      proxy_hide_header X-Frame-Options;
+      proxy_hide_header Content-Security-Policy;
+      add_header Content-Security-Policy "frame-ancestors 'self' https://platform.odap.local:8443 https://platform.eu-sovereigndataplatform.com" always;
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: ["litellm.odap.local"]
+      secretName: litellm-tls
+  rules:
+    - host: litellm.odap.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: litellm-oauth2-proxy
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: litellm-public
+  namespace: odap-platform
+  annotations:
+    cert-manager.io/cluster-issuer: platform-issuer
+    nginx.ingress.kubernetes.io/proxy-body-size: "25m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      proxy_hide_header X-Frame-Options;
+      proxy_hide_header Content-Security-Policy;
+      add_header Content-Security-Policy "frame-ancestors 'self' https://platform.odap.local:8443 https://platform.eu-sovereigndataplatform.com" always;
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: ["litellm.eu-sovereigndataplatform.com"]
+      secretName: litellm-public-tls
+  rules:
+    - host: litellm.eu-sovereigndataplatform.com
+      http:
+        paths:
+          # UI entry points go through the SSO bridge (sso-bridge.yaml), which
+          # signs the portal's Keycloak user into LiteLLM. Everything else
+          # goes straight to LiteLLM.
+          - path: /ui
+            pathType: Exact
+            backend:
+              service:
+                name: litellm-sso-bridge
+                port:
+                  number: 80
+          - path: /ui/
+            pathType: Exact
+            backend:
+              service:
+                name: litellm-sso-bridge
+                port:
+                  number: 80
+          - path: /ui/login
+            pathType: Exact
+            backend:
+              service:
+                name: litellm-sso-bridge
+                port:
+                  number: 80
+          - path: /ui/login/
+            pathType: Exact
+            backend:
+              service:
+                name: litellm-sso-bridge
+                port:
+                  number: 80
+          - path: /sso/key/generate
+            pathType: Exact
+            backend:
+              service:
+                name: litellm-sso-bridge
+                port:
+                  number: 80
+          - path: /fallback/login
+            pathType: Exact
+            backend:
+              service:
+                name: litellm-sso-bridge
+                port:
+                  number: 80
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: litellm
+                port:
+                  number: 4000

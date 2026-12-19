@@ -155,9 +155,26 @@ def health() -> dict:
     return {"status": "ok"}
 
 
+def _reject_readonly_caller(req: Request, email: str) -> None:
+    """Block read-only demo/reader accounts from triggering Airflow DAGs."""
+    user = req.headers.get("x-auth-request-user", "").strip().lower()
+    groups_raw = req.headers.get("x-auth-request-groups", "")
+    groups = {g.strip().lower() for g in groups_raw.split(",") if g.strip()}
+    if (
+        user == "demo"
+        or email.startswith("demo@")
+        or ("platform_reader" in groups and "platform_admin" not in groups)
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="read-only reader account cannot trigger Airflow pipelines",
+        )
+
+
 @app.post("/api/airflow/trigger-convert")
 def trigger_convert(body: TriggerReq, request: Request) -> dict:
     email = _email_from_request(request)
+    _reject_readonly_caller(request, email)
     sanitized = sanitize_email(email)
 
     # Path-prefix check: the file must live under the caller's own uploads/<email>/

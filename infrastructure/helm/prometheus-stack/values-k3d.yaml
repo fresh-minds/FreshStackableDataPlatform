@@ -32,6 +32,15 @@ alertmanager:
 
 prometheus:
   prometheusSpec:
+    # 2Gi (base values.yaml) is na weken TSDB/WAL-groei te krap — de pod
+    # werd continu ge-OOMkill'd (exit 137) tijdens WAL-replay. Deze
+    # machine heeft 121Gi; 6Gi geeft ruime marge.
+    resources:
+      requests:
+        cpu: 100m
+        memory: 1Gi
+      limits:
+        memory: 6Gi
     storageSpec:
       volumeClaimTemplate:
         spec:
@@ -41,3 +50,14 @@ grafana:
   persistence:
     storageClassName: local-path
   # Chart-managed Grafana ingress is now in the base values.yaml.
+  #
+  # Demo/test-mode (alleen k3d): anonieme bezoekers zijn Admin, zodat
+  # testgebruikers op het tailnet zonder Keycloak-login kunnen kijken.
+  # oauth_auto_login moet uit, anders schiet de login-pagina alsnog door
+  # naar Keycloak; expliciet inloggen kan nog via /grafana/login.
+  grafana.ini:
+    auth:
+      oauth_auto_login: false
+    auth.anonymous:
+      enabled: true
+      org_role: Admin

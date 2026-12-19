@@ -14,7 +14,7 @@
 #   5. MinIO (S3-compatible, single-node)
 #   6. Keycloak (OIDC IdP, met UWV-realm via ConfigMap-import)
 #   7. Prometheus stack (incl. Grafana)
-#   8. Stackable Data Platform 26.3 operators
+#   8. Stackable Data Platform 26.11 operators
 #
 # Idempotent: helm upgrade --install per chart; ConfigMaps en kubectl apply
 # zijn ook idempotent.
@@ -44,7 +44,9 @@ KEYCLOAK_VERSION="${KEYCLOAK_VERSION:-22.2.6}"
 PROM_VERSION="${PROM_VERSION:-65.5.1}"
 OPENSEARCH_VERSION="${OPENSEARCH_VERSION:-2.27.1}"
 OPENSEARCH_DASHBOARDS_VERSION="${OPENSEARCH_DASHBOARDS_VERSION:-2.26.0}"
-OPENMETADATA_VERSION="${OPENMETADATA_VERSION:-1.12.8}"
+# OpenSearch 3.x for OpenMetadata only (OM 2.1 needs >= 3.4); chart 3.11.0 = OpenSearch 3.10.1.
+OPENSEARCH_OM_VERSION="${OPENSEARCH_OM_VERSION:-3.11.0}"
+OPENMETADATA_VERSION="${OPENMETADATA_VERSION:-2.1.2}"
 VECTOR_VERSION="${VECTOR_VERSION:-0.36.1}"
 OAUTH2_PROXY_VERSION="${OAUTH2_PROXY_VERSION:-10.6.0}"
 
@@ -488,10 +490,10 @@ helm upgrade --install keycloak bitnami/keycloak \
 
 # 8. Stackable operators
 # Stackablectl 1.4+ heeft de `operator install --release-file` syntax laten
-# vallen; we gebruiken nu de built-in 26.3 release. Custom pinning kan later
+# vallen; we gebruiken nu de built-in 26.11 release. Custom pinning kan later
 # via 'release install <name> -r <file>' (zie release.yaml).
-log "Install Stackable operators (release 26.3)"
-stackablectl release install 26.3 --operator-namespace stackable-operators
+log "Install Stackable operators (release 26.11)"
+stackablectl release install 26.11 --operator-namespace stackable-operators
 
 log "Wachten tot Stackable operator-pods aanwezig zijn (stackablectl returns before pods are scheduled)"
 for i in {1..60}; do
@@ -615,13 +617,23 @@ if ! openssl crl2pkcs7 -nocrl -certfile "$TMPBUNDLE" 2>/dev/null \
 fi
 rm -f "$TMPBUNDLE"
 
-# 9. OpenSearch single-node (gedeeld voor Vector logs + OpenMetadata search)
+# 9. OpenSearch single-node voor Vector logs, Grafana en OpenSearch Dashboards
 log "Install OpenSearch ${OPENSEARCH_VERSION} (single-node, uwv-meta)"
 kubectl create namespace uwv-meta --dry-run=client -o yaml | kubectl apply -f -
 helm upgrade --install opensearch-uwv opensearch/opensearch \
   --namespace uwv-meta \
   --version "${OPENSEARCH_VERSION}" \
   $(chart_value_args opensearch) \
+  --atomic --wait --timeout 10m
+
+# 9b. OpenSearch 3.x voor OpenMetadata. OM 2.1 eist OpenSearch >= 3.4; de
+# log-OpenSearch hierboven blijft 2.x. Alles hierin is opnieuw op te bouwen
+# uit de OM-database (reindex), dus er staat geen eigen data in.
+log "Install OpenSearch for OpenMetadata (chart ${OPENSEARCH_OM_VERSION}, uwv-meta)"
+helm upgrade --install opensearch-om opensearch/opensearch \
+  --namespace uwv-meta \
+  --version "${OPENSEARCH_OM_VERSION}" \
+  $(chart_value_args opensearch-om) \
   --atomic --wait --timeout 10m
 
 # 9a. OpenSearch Dashboards — UI voor logs (uwv-logs-*) en OM-search indices.

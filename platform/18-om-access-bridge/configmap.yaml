@@ -1,23 +1,29 @@
-# Non-secret runtime config voor de OM access-bridge.
+# Non-secret runtime config for om-access-bridge.
 #
-# `OM_WEBHOOK_SECRET` en `KEYCLOAK_CLIENT_SECRET` zitten in de aparte
-# Secret `om-access-bridge-secret` (zie README.md voor bootstrap).
+# OM_BOT_TOKEN, OM_WEBHOOK_SECRET and KEYCLOAK_CLIENT_SECRET live in the
+# separate Secret om-access-bridge-secret (see README.md).
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: om-access-bridge-config
   namespace: uwv-platform
 data:
-  # The Stackable Keycloak Service exposes :80 (svc.spec.ports[0].port=80,
-  # targetPort=http=8080 on the pod). The cluster-internal call must go
-  # to :80 — :8080 would hit the headless metrics Service instead and
-  # times out on the admin REST API. See bug surfaced in E2E test 2026-05-25.
+  # The Stackable Keycloak Service exposes :80 (targetPort http=8080 on the
+  # pod). :8080 would hit the headless metrics Service and time out.
   KEYCLOAK_URL: "http://keycloak.uwv-auth.svc.cluster.local:80"
   KEYCLOAK_REALM: "uwv"
   KEYCLOAK_CLIENT_ID: "om-access-bridge"
-  REPLAY_WINDOW_SECONDS: "300"
-  LOG_LEVEL: "INFO"
+  # User tokens come from the portal's oauth2-proxy session: accept only
+  # this issuer (the browser-facing Keycloak URL) and client.
+  KEYCLOAK_ISSUERS: "https://keycloak.uwv-platform.local:8443/realms/uwv"
+  KEYCLOAK_ALLOWED_AZP: "portal"
   OM_BASE_URL: "http://openmetadata.uwv-meta.svc.cluster.local:8585"
-  # Browser-origin van het portal-formulier dat POST naar /api/request.
-  # In dev: same-origin via ingress-route, dus alleen platform.* whitelist.
-  CORS_ALLOWED_ORIGINS: "https://platform.uwv-platform.local:8443,https://platform.uwv-platform.local"
+  OM_UI_URL: "https://openmetadata.uwv-platform.local:8443"
+  # OpenMetadata service name of Trino: table FQNs are trino.<catalog>.<schema>.<table>.
+  TRINO_SERVICE: "uwv-trino"   # OpenMetadata service name of Trino (services/trino-service.yaml)
+  RECONCILE_INTERVAL_SECONDS: "20"
+  DEFAULT_ACCESS_DAYS: "90"
+  MAX_ACCESS_DAYS: "365"
+  OPA_GRANTS_NAMESPACE: "uwv-platform"
+  OPA_GRANTS_CONFIGMAP: "opa-access-grants"
+  LOG_LEVEL: "INFO"

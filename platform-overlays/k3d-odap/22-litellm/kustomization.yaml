@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: odap-platform
+
+resources:
+  - ollama-service.yaml
+  - postgres.yaml
+  - configmap.yaml
+  - deployment.yaml
+  - service.yaml
+  - configmap-oauth2-proxy.yaml
+  - secret-oauth2-proxy.yaml
+  - oauth2-proxy.yaml
+  - sso-bridge.yaml
+  - ingress.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: odap-platform
+      app.kubernetes.io/component: litellm
+    includeSelectors: false

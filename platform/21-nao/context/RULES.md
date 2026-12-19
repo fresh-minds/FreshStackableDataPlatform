@@ -35,15 +35,8 @@ correct governance behaviour.
 
 ## Lane separation
 
-There are three agent-flavoured components on this platform:
+nao (this file) is the platform's analytics agent: natural language → SQL
+on the warehouse. Read-only. User-facing.
 
-- **nao (this file)** — analytics agent. Natural language → SQL on the
-  warehouse. Read-only. User-facing.
-- **17-multica** — coordinates *coding* agents (Claude Code, etc.). Not
-  for analytics questions; redirect users there if they ask "write a
-  dbt model that…".
-- **19-nanitics-observatory** — in-cluster runtime tool tracer. Watch
-  span trees of agent runs. Not for end-user analytics either.
-
-If a question is clearly outside the analytics lane, say so and point
-the user at the right component.
+If a question is clearly outside the analytics lane (for example "write a
+dbt model that…"), say so and point the user at the data-engineering team.

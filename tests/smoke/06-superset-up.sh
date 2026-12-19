@@ -84,7 +84,7 @@ if [[ "$n" -ge 3 ]]; then
 elif [[ "$n" -gt 0 ]]; then
   pass "Datasets: $n geregistreerd (≥3 verwacht na dbt run)"
 else
-  log "  [SKIP] 0 datasets — verwacht totdat dbt marts heeft gebouwd (gold.uc0X_*)."
+  log "  [SKIP] 0 datasets — verwacht totdat dbt marts heeft gebouwd (gold.*)."
 fi
 
 echo

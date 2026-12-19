@@ -8,7 +8,7 @@ package trino
 # Default: geen mask (cleartext).
 #
 # Mask-categorieën:
-#   - BSN:          show last 4 (`'XXXXX' || substr(bsn, 6, 4)`)  voor crm_medewerker
+#   - BSN:          show last 3 (`'XXXXXX' || substr(bsn, 7, 3))`) voor wie geen `can_see_pii`
 #   - IBAN/bankrekening:  fully masked  (`'NLxx XXXX XXXX XXXX'`) voor wie geen `can_see_bankrekening`
 #   - diagnose/icd10: NULL  voor wie geen `can_see_medical`
 #   - geboortedatum: bucket-per-jaar  (`date_trunc('year', geboortedatum)`) voor data_steward
@@ -16,17 +16,9 @@ package trino
 
 import rego.v1
 
-# --- BSN: maskeer voor crm_medewerker ---------------------------------
-columnMask := {"expression": expr} if {
-	column_lower == "bsn"
-	"crm_medewerker" in user_roles
-	expr := "concat('XXXXX', substr(bsn, 6, 4))"
-}
-
 # --- BSN: hard-mask voor rollen zonder can_see_pii --------------------
 columnMask := {"expression": "concat('XXXXXX', substr(bsn, 7, 3))"} if {
 	column_lower == "bsn"
-	not "crm_medewerker" in user_roles # die heeft eigen mask
 	not any_role_has_capability("can_see_pii")
 }
 
@@ -51,26 +43,5 @@ columnMask := {"expression": "date_trunc('year', geboortedatum)"} if {
 	count(user_roles) == 1 # alleen als data_steward de enige rol is
 }
 
-# --- UC-11 — event_label sanitization voor non-medische rollen --------
-# Klantreis-labels kunnen medische info bevatten (bv. "WIA-aanvraag, AO 80%").
-# Voor crm_medewerker / ww_handhaver / data_steward redigeren we het label tot
-# een generiek "WIA-procedure"-label.
-columnMask := {"expression": "concat(domein, '.', event_type)"} if {
-	column_lower == "event_label"
-	resource_schema_lower == "uc11_klantreis"
-	not any_role_has_capability("can_see_medical")
-	not any_role_has_capability("break_glass")
-}
-
-# UC-11 — source_ref_id (orig. primary key) gemaskeerd voor non-supervisor.
-columnMask := {"expression": "'***'"} if {
-	column_lower == "source_ref_id"
-	resource_schema_lower == "uc11_klantreis"
-	not any_role_has_capability("can_see_pii")
-	not "crm_medewerker" in user_roles
-}
-
 # --- helpers ----------------------------------------------------------
 column_lower := lower(input.action.resource.column.columnName)
-
-resource_schema_lower := lower(input.action.resource.column.schemaName)

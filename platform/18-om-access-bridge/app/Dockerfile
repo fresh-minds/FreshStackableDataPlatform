@@ -1,10 +1,10 @@
-# OpenMetadata → Keycloak access-bridge.
+# om-access-bridge: OpenMetadata Data Access Requests -> Keycloak + OPA.
 #
-# Build context: deze `app/` directory.
+# Build context: this `app/` directory.
 #
-# Lokale build + import in k3d:
+# Local build + import into k3d:
 #
-#   ./build-and-load.sh   # vanuit platform/17-om-access-bridge/
+#   ./build-and-load.sh   # from platform/18-om-access-bridge/
 
 FROM python:3.11-slim
 
@@ -17,9 +17,12 @@ WORKDIR /srv
 RUN pip install \
         "fastapi==0.115.0" \
         "httpx==0.27.2" \
+        "pyjwt[crypto]==2.10.1" \
         "uvicorn[standard]>=0.30"
 
 COPY app.py /srv/app.py
+COPY workflows /srv/workflows
+COPY static /srv/static
 
 RUN useradd --system --uid 1000 --create-home --shell /usr/sbin/nologin app \
     && chown -R app:app /srv

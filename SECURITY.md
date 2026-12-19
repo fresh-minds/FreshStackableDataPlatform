@@ -34,7 +34,7 @@ met versie-labels (semver).
    Voeg toe:
    - Beschrijving + impact
    - Reproductiestappen
-   - Affected component(s) — bv. `platform/10-opa/`, `dbt/macros/`, `data-generation/`
+   - Affected component(s) — bv. `platform/10-opa/`, `dbt/macros/`, `portal/`
    - Voorgestelde fix (optioneel)
    - Of je gepubliceerd wilt worden in de credits
 

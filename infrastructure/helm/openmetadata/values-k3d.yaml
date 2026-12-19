@@ -8,16 +8,23 @@
 openmetadata:
   config:
     authentication:
-      authority: https://keycloak.uwv-platform.local:8443/realms/uwv
-      callbackUrl: https://openmetadata.uwv-platform.local:8443/callback
+      # freshminds i.p.v. .local: sinds scripts/freshminds-publish.sh is
+      # Keycloak's KC_HOSTNAME (en dus de token-issuer) de freshminds-URL,
+      # en moet de OIDC-callback op een host landen die ook buiten deze
+      # machine resolvet (tailnet-testgebruikers). In-cluster verkeer naar
+      # deze hosts loopt via de CoreDNS-zone uit het publish-script; het
+      # LE-certificaat is publiek vertrouwd, dus geen CA-gedoe.
+      # NB: OM is hiermee alleen via de freshminds-URL bruikbaar.
+      authority: https://keycloak.freshminds.freshstackable.com/realms/uwv
+      callbackUrl: https://openmetadata.freshminds.freshstackable.com/callback
       publicKeys:
         - http://openmetadata.uwv-meta.svc.cluster.local:8585/api/v1/system/config/jwks
-        - https://keycloak.uwv-platform.local:8443/realms/uwv/protocol/openid-connect/certs
+        - https://keycloak.freshminds.freshstackable.com/realms/uwv/protocol/openid-connect/certs
 
       oidcConfiguration:
-        discoveryUri: https://keycloak.uwv-platform.local:8443/realms/uwv/.well-known/openid-configuration
-        callbackUrl: https://openmetadata.uwv-platform.local:8443/callback
-        serverUrl: https://openmetadata.uwv-platform.local:8443
+        discoveryUri: https://keycloak.freshminds.freshstackable.com/realms/uwv/.well-known/openid-configuration
+        callbackUrl: https://openmetadata.freshminds.freshstackable.com/callback
+        serverUrl: https://openmetadata.freshminds.freshstackable.com
 
     authorizer:
       principalDomain: uwv-platform.local

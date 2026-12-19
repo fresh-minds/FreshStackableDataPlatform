@@ -116,7 +116,7 @@ Streaming + batch jobs die Delta-tabellen op MinIO schrijven.
 SQL query-engine over Delta-lakehouse, met OPA-authorisatie.
 
 - **URL:** [Live UI ↗](https://trino.uwv-platform.local:8443)
-- **Gebruikt door:** `wia_beoordelaar`, `ww_handhaver`, `wajong_arbeidsdeskundige`, `fez_analist`, `smz_planner`, `proactief_dienstverlener`, `researcher`, `data_steward`, `data_engineer`, `platform_admin`
+- **Gebruikt door:** `data_steward`, `data_engineer`, `platform_admin`
 
 ### OPA { #opa }
 
@@ -144,7 +144,7 @@ _Eindgebruikers consumeren via dashboards en SQL._
 Dashboards en SQL Lab — primaire UI voor de meeste eindgebruikers.
 
 - **URL:** [Live UI ↗](https://superset.uwv-platform.local:8443)
-- **Gebruikt door:** `wia_beoordelaar`, `ww_handhaver`, `wajong_arbeidsdeskundige`, `crm_medewerker`, `fez_analist`, `smz_planner`, `proactief_dienstverlener`, `researcher`, `data_steward`, `platform_admin`
+- **Gebruikt door:** `data_steward`, `platform_admin`
 
 ### UWV Lab (Jupyter) { #jupyter }
 
@@ -156,19 +156,7 @@ Dashboards en SQL Lab — primaire UI voor de meeste eindgebruikers.
 Notebook-werkomgeving — Python/SQL op bronze/silver/gold/sensitive, met Git-integratie.
 
 - **URL:** [Live UI ↗](https://jupyter.uwv-platform.local:8443)
-- **Gebruikt door:** `researcher`, `data_engineer`, `data_steward`, `wajong_arbeidsdeskundige`, `fez_analist`, `platform_admin`
-
-### Power BI { #powerbi }
-
-!!! abstract "Wat doet Power BI?"
-    Curated dashboards bovenop het lakehouse + composite-model self-service voor analisten met DAX/Excel-skills.
-
-**Laag:** `bi` · **Stage:** `consumption` · **Prometheus job:** _niet gemonitord_
-
-Dashboards en self-service exploration via Microsoft Fabric / Power BI (eigen Azure-tenant SSO).
-
-- **URL:** [Live UI ↗](https://app.fabric.microsoft.com)
-- **Gebruikt door:** `wia_beoordelaar`, `ww_handhaver`, `wajong_arbeidsdeskundige`, `crm_medewerker`, `fez_analist`, `smz_planner`, `proactief_dienstverlener`, `researcher`, `data_analyst`, `data_steward`, `platform_admin`
+- **Gebruikt door:** `data_engineer`, `data_steward`, `platform_admin`
 
 ## Data Discovery
 
@@ -184,7 +172,7 @@ _Catalog, lineage en data-kwaliteit — wat hebben we eigenlijk?_
 Catalog, glossary, lineage, data-quality.
 
 - **URL:** [Live UI ↗](https://openmetadata.uwv-platform.local:8443)
-- **Gebruikt door:** `wia_beoordelaar`, `ww_handhaver`, `wajong_arbeidsdeskundige`, `crm_medewerker`, `fez_analist`, `smz_planner`, `researcher`, `data_steward`, `data_engineer`, `platform_admin`
+- **Gebruikt door:** `data_steward`, `data_engineer`, `platform_admin`
 
 ### dbt docs { #dbt-docs }
 
@@ -254,34 +242,6 @@ Logs (Vector) + search-backend voor OpenMetadata.
 - **URL:** [Live UI ↗](https://opensearch.uwv-platform.local:8443)
 - **Gebruikt door:** `platform_admin`, `data_steward`
 
-## Agents & AI-tooling
-
-_Coördinatie van coding agents (Multica) plus de in-cluster agent-runtime (Nanitics Observatory)._
-
-### Multica { #multica }
-
-!!! abstract "Wat doet Multica?"
-    Taken toewijzen aan coding agents; voortgang volgen. Agents draaien op je laptop.
-
-**Laag:** `ai-agents` · **Stage:** `agents` · **Prometheus job:** `multica-backend`
-
-Coördinatie van coding agents (Claude Code, Codex, Copilot CLI, …) — taken, voortgang, skills.
-
-- **URL:** [Live UI ↗](https://multica.uwv-platform.local:8443)
-- **Gebruikt door:** `platform_admin`, `data_engineer`
-
-### Nanitics Observatory { #nanitics }
-
-!!! abstract "Wat doet Nanitics Observatory?"
-    Bekijk watcher-runs (span tree, LLM-calls, tool-calls) en triggert handmatige investigations.
-
-**Laag:** `ai-agents` · **Stage:** `agents` · **Prometheus job:** _niet gemonitord_
-
-In-cluster agent-runtime + trace-viewer. Watcher monitort het platform en filed issues naar Multica.
-
-- **URL:** [Live UI ↗](https://nanitics.uwv-platform.local:8443/api/observatory/)
-- **Gebruikt door:** `platform_admin`, `data_engineer`
-
 
 ## Rol-matrix { #rol-matrix }
 
@@ -290,17 +250,8 @@ referentie-implementatie via de portal-shortcuts naar de UI van het
 component wordt gestuurd. Een lege cel betekent dat de rol normaliter geen
 directe toegang nodig heeft (toegang kan alsnog via JIT/break-glass).
 
-| Rol | keycloak | nifi | kafka | minio | hive | spark | trino | opa | superset | openmetadata | dbt-docs | jupyter | airflow | prometheus | grafana | opensearch | multica | powerbi | nanitics |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `wia_beoordelaar` | ✓ |  |  |  |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  | ✓ |  |
-| `ww_handhaver` | ✓ |  |  |  |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  | ✓ |  |
-| `wajong_arbeidsdeskundige` | ✓ |  |  |  |  |  | ✓ |  | ✓ | ✓ |  | ✓ |  |  |  |  |  | ✓ |  |
-| `crm_medewerker` | ✓ |  |  |  |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |  | ✓ |  |
-| `fez_analist` | ✓ |  |  |  |  |  | ✓ |  | ✓ | ✓ |  | ✓ |  |  |  |  |  | ✓ |  |
-| `smz_planner` | ✓ |  |  |  |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  | ✓ |  |
-| `proactief_dienstverlener` | ✓ |  |  |  |  |  | ✓ |  | ✓ |  |  |  |  |  |  |  |  | ✓ |  |
-| `researcher` | ✓ |  |  |  |  |  | ✓ |  | ✓ | ✓ |  | ✓ |  |  |  |  |  | ✓ |  |
-| `data_steward` | ✓ |  |  |  |  |  | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  | ✓ |  |
-| `data_engineer` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ |  | ✓ |  | ✓ |  | ✓ |
-| `platform_admin` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `data_analyst` | ✓ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ✓ |  |
+| Rol | keycloak | nifi | kafka | minio | hive | spark | trino | opa | superset | openmetadata | dbt-docs | jupyter | airflow | prometheus | grafana | opensearch |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `data_steward` | ✓ |  |  |  |  |  | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |
+| `data_engineer` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |
+| `platform_admin` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |

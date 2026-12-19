@@ -1,0 +1,15 @@
+# OpenSearch for OpenMetadata — stackit-specific overrides.
+persistence:
+  storageClass: "premium-perf1-stackit"
+  size: 20Gi
+resources:
+  requests:
+    cpu: 500m
+    memory: 2Gi
+  limits:
+    cpu: 2000m
+    memory: 4Gi
+opensearchJavaOpts: >-
+  -Xms2g -Xmx2g
+  -XX:+UseG1GC
+  -Djava.awt.headless=true

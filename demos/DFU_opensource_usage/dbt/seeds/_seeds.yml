@@ -1,0 +1,33 @@
+version: 2
+seeds:
+  - name: dfu_european_countries
+    description: >-
+      Reference list of European economies in scope: the EU27 plus EFTA (NO, IS, CH)
+      and the United Kingdom. Population is the 1 January 2024 figure from Eurostat
+      (demo_pjan), rounded to thousands — approximate, for per-capita ratios only
+      (UK: ONS mid-2023 estimate).
+    config:
+      column_types:
+        iso2_code: varchar
+        country_name: varchar
+        region: varchar
+        eu_member: boolean
+        population_2024: bigint
+    columns:
+      - name: iso2_code
+        description: ISO 3166-1 alpha-2 code (matches GitHub Innovation Graph `iso2_code`).
+        meta: {openmetadata: {glossary: [OpenSourceEurope.Economy]}}
+        tests: [not_null, unique]
+      - name: country_name
+        description: Country name in English.
+        tests: [not_null]
+      - name: region
+        description: UN geoscheme sub-region.
+        tests:
+          - accepted_values:
+              values: ["Northern Europe", "Western Europe", "Southern Europe", "Eastern Europe"]
+      - name: eu_member
+        description: True for the 27 EU member states.
+        meta: {openmetadata: {glossary: [OpenSourceEurope.EU27]}}
+      - name: population_2024
+        description: Population on 1 Jan 2024 (Eurostat, rounded).

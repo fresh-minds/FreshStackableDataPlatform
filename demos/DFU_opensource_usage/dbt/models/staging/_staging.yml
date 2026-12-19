@@ -1,0 +1,73 @@
+version: 2
+models:
+  - name: stg_github_developers
+    description: Developers per economy per quarter (all economies, including the `EU` aggregate).
+    columns:
+      - {name: iso2_code, description: '{{ doc("col_iso2_code") }}', tests: [not_null],
+         meta: {openmetadata: {glossary: [OpenSourceEurope.Economy]}}}
+      - {name: year, description: '{{ doc("col_year") }}'}
+      - {name: quarter, description: '{{ doc("col_quarter") }}'}
+      - {name: year_quarter, description: '{{ doc("col_year_quarter") }}'}
+      - {name: quarter_start_date, description: '{{ doc("col_quarter_start_date") }}', tests: [not_null]}
+      - {name: developers, description: '{{ doc("col_developers") }}', tests: [not_null],
+         meta: {openmetadata: {glossary: [OpenSourceEurope.OpenSourceDeveloper]}}}
+  - name: stg_github_repositories
+    description: Repositories per economy per quarter.
+    columns:
+      - {name: iso2_code, description: '{{ doc("col_iso2_code") }}',
+         meta: {openmetadata: {glossary: [OpenSourceEurope.Economy]}}}
+      - {name: year, description: '{{ doc("col_year") }}'}
+      - {name: quarter, description: '{{ doc("col_quarter") }}'}
+      - {name: year_quarter, description: '{{ doc("col_year_quarter") }}'}
+      - {name: quarter_start_date, description: '{{ doc("col_quarter_start_date") }}'}
+      - {name: repositories, description: '{{ doc("col_repositories") }}'}
+  - name: stg_github_organizations
+    description: GitHub organisations per economy per quarter.
+    columns:
+      - {name: iso2_code, description: '{{ doc("col_iso2_code") }}',
+         meta: {openmetadata: {glossary: [OpenSourceEurope.Economy]}}}
+      - {name: year, description: '{{ doc("col_year") }}'}
+      - {name: quarter, description: '{{ doc("col_quarter") }}'}
+      - {name: year_quarter, description: '{{ doc("col_year_quarter") }}'}
+      - {name: quarter_start_date, description: '{{ doc("col_quarter_start_date") }}'}
+      - {name: organizations, description: '{{ doc("col_organizations") }}'}
+  - name: stg_github_git_pushes
+    description: Git pushes per economy per quarter.
+    columns:
+      - {name: iso2_code, description: '{{ doc("col_iso2_code") }}',
+         meta: {openmetadata: {glossary: [OpenSourceEurope.Economy]}}}
+      - {name: year, description: '{{ doc("col_year") }}'}
+      - {name: quarter, description: '{{ doc("col_quarter") }}'}
+      - {name: year_quarter, description: '{{ doc("col_year_quarter") }}'}
+      - {name: quarter_start_date, description: '{{ doc("col_quarter_start_date") }}'}
+      - {name: git_pushes, description: '{{ doc("col_git_pushes") }}'}
+  - name: stg_github_licenses
+    description: Distinct pushers per SPDX license, classified into a license family.
+    columns:
+      - {name: iso2_code, description: '{{ doc("col_iso2_code") }}',
+         meta: {openmetadata: {glossary: [OpenSourceEurope.Economy]}}}
+      - {name: year, description: '{{ doc("col_year") }}'}
+      - {name: quarter, description: '{{ doc("col_quarter") }}'}
+      - {name: year_quarter, description: '{{ doc("col_year_quarter") }}'}
+      - {name: quarter_start_date, description: '{{ doc("col_quarter_start_date") }}'}
+      - {name: spdx_license, description: '{{ doc("col_spdx_license") }}',
+         meta: {openmetadata: {glossary: [OpenSourceEurope.SPDXLicense]}}}
+      - name: license_family
+        description: '{{ doc("col_license_family") }}'
+        meta: {openmetadata: {glossary: [OpenSourceEurope.LicenseFamily]}}
+        tests:
+          - accepted_values:
+              values: ["Permissive", "Copyleft", "Unspecified", "Other"]
+      - {name: num_pushers, description: '{{ doc("col_num_pushers") }}'}
+  - name: stg_github_languages
+    description: Distinct pushers per programming language per economy per quarter.
+    columns:
+      - {name: iso2_code, description: '{{ doc("col_iso2_code") }}',
+         meta: {openmetadata: {glossary: [OpenSourceEurope.Economy]}}}
+      - {name: year, description: '{{ doc("col_year") }}'}
+      - {name: quarter, description: '{{ doc("col_quarter") }}'}
+      - {name: year_quarter, description: '{{ doc("col_year_quarter") }}'}
+      - {name: quarter_start_date, description: '{{ doc("col_quarter_start_date") }}'}
+      - {name: language, description: '{{ doc("col_language") }}'}
+      - {name: language_type, description: '{{ doc("col_language_type") }}'}
+      - {name: num_pushers, description: '{{ doc("col_num_pushers") }}'}

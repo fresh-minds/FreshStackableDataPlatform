@@ -1,30 +1,28 @@
-# tests/ — Smoke / integration / e2e
+# tests/ — Smoke / integration
 
-Drie test-niveaus, oplopend in scope en doorlooptijd.
+Twee test-niveaus, oplopend in scope en doorlooptijd.
 
 | Niveau | Locatie | Wat | Doorlooptijd | Cluster nodig? |
 |---|---|---|---|---|
 | **Smoke** | [`smoke/`](smoke/) | "Staat het op?" — één component per script. Faalt snel bij infrastructuur-issues. | ~3 min | ja |
 | **Integration** | [`integration/`](integration/) | Cross-component flows zonder volledige UC. | — (nog leeg, zie [improvements #1.13](../docs/improvements.md)) | ja |
-| **E2E** | [`e2e/`](e2e/) | UC-01 happy path: Kafka → bronze → silver → gold → Superset. | ~10 min | ja |
 
-> dbt-tests (`unique`, `not_null`, custom `bsn_valid`, …) draaien in
+> dbt-tests (`unique`, `not_null`, …) draaien in
 > `cd dbt && dbt test` — zie [`../dbt/README.md`](../dbt/README.md).
 
 ## Smoke
 
-Doorgenummerd `01`..`09`, in volgorde van afhankelijkheid:
+Doorgenummerd in volgorde van afhankelijkheid:
 
 | # | Test | Wat |
 |---|---|---|
 | 01 | [stackable-up](smoke/01-stackable-up.sh) | Bootstrap-status na `make bootstrap` — namespaces, helm-releases, Keycloak realm, MinIO buckets, Stackable-operators. |
 | 02 | [trino-query](smoke/02-trino-query.sh) | Trino + OPA accepteren een simpele query. |
-| 03 | [bronze-data](smoke/03-bronze-data.sh) | Synthetische data is door Kafka → Spark → Delta gekomen. |
 | 04 | [dbt-parse](smoke/04-dbt-parse.sh) | dbt project parses + compiles. |
 | 05 | [airflow-up](smoke/05-airflow-up.sh) | Airflow scheduler healthy, DAGs geparseerd. |
 | 06 | [superset-up](smoke/06-superset-up.sh) | Superset init-Job complete, Trino-database geregistreerd. |
-| 07 | [openmetadata-up](smoke/07-openmetadata-up.sh) | Classifications + glossary geladen. |
-| 08 | [opa-decisions](smoke/08-opa-decisions.sh) | OPA-decisions kloppen met de UWV-policies. |
+| 07 | [openmetadata-up](smoke/07-openmetadata-up.sh) | Classifications geladen. |
+| 08 | [opa-decisions](smoke/08-opa-decisions.sh) | OPA-decisions kloppen met de platform-policies. |
 | 09 | [portal-up](smoke/09-portal-up.sh) | UWV Platform Portal bereikbaar achter oauth2-proxy. |
 
 ```bash
@@ -35,22 +33,10 @@ bash tests/smoke/02-trino-query.sh   # eentje individueel
 `run-smoke-tests.sh` faalt op de **eerste** test die non-zero exit geeft —
 geen "doorgaan en optellen aan het eind".
 
-## E2E
-
-| Test | Wat |
-|---|---|
-| [`full-flow-uc01.sh`](e2e/full-flow-uc01.sh) | UC-01 WIA Funnel: seed → Kafka → bronze → dbt run staging+marts → Superset-dashboard reachable. |
-| [`fast-e2e.sh`](e2e/fast-e2e.sh) | Smoke 01-08 + UC-01 verify (skip seed als data al aanwezig is). |
-
-```bash
-make e2e                   # = full-flow-uc01.sh
-bash tests/e2e/fast-e2e.sh # snellere variant
-```
-
 ## Integration
 
 Map is **leeg**. Bedoeld voor cross-component tests die meer doen dan smoke
-maar minder dan e2e — bijvoorbeeld OPA-row-filter ↔ Trino-query, of
+— bijvoorbeeld OPA-row-filter ↔ Trino-query, of
 NiFi-flow ↔ Kafka-topic ↔ Spark-consumer.
 
 Zie [`docs/improvements.md`](../docs/improvements.md) item 1.13 voor de open

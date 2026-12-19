@@ -27,9 +27,10 @@ The helper reads env vars set by the JupyterHub spawner (see
     OPENMETADATA_HOST, OPENMETADATA_JWT
     UWV_CA_BUNDLE  (combined CA file mounted into the pod)
 
-Everything respects the user's Keycloak identity: Trino queries set
-``X-Trino-User`` to ``TRINO_USER`` (= ``preferred_username``), and OPA enforces
-purpose-binding, row filters and column masking from there.
+Everything respects the user's Keycloak identity: Trino queries log in with
+the user's Keycloak access token (``KEYCLOAK_ACCESS_TOKEN``, see ADR-0013),
+Trino takes the user from it, and OPA enforces purpose-binding, row filters,
+column masking and access grants from there.
 """
 from __future__ import annotations
 

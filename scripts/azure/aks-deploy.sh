@@ -70,7 +70,7 @@ if command -v az >/dev/null 2>&1 && az network dns zone show -g "$DNS_RG" -n "$D
   log "AKS-post: ensure CNAMEs for all public subdomains in $DNS_RG/$DNS_ZONE"
   for sub in platform www keycloak airflow grafana prometheus minio minio-api \
              superset dbt-docs openmetadata opensearch nifi trino \
-             spark jupyter multica; do
+             spark jupyter; do
     az network dns record-set cname set-record \
       -g "$DNS_RG" -z "$DNS_ZONE" \
       --record-set-name "$sub" \
@@ -191,7 +191,7 @@ fi
 
 # 4. policy attribute voor MinIO consoleAdmin op demo-admins. NB: PUT
 #    moet email + enabled MEEsturen — partial body wist andere velden.
-for u in wia.beoordelaar platform.admin; do
+for u in platform.admin; do
   KCUID=\$(curl -fsS -H \"\$A\" \"\$KC/admin/realms/uwv/users?username=\$u\" 2>/dev/null | grep -oE '\"id\":\"[^\"]*\"' | head -1 | cut -d'\"' -f4)
   [ -z \"\$KCUID\" ] && continue
   curl -sS -X PUT -H \"\$A\" -H 'Content-Type: application/json' \"\$KC/admin/realms/uwv/users/\$KCUID\" \\
@@ -199,7 +199,7 @@ for u in wia.beoordelaar platform.admin; do
 done
 
 # 5. TOTP-requirement clearen voor demo-admins zodat eerste login simpel is
-for u in platform.admin wajong.arbeidsdeskundige data.engineer; do
+for u in platform.admin data.engineer; do
   KCUID=\$(curl -fsS -H \"\$A\" \"\$KC/admin/realms/uwv/users?username=\$u\" 2>/dev/null | grep -oE '\"id\":\"[^\"]*\"' | head -1 | cut -d'\"' -f4)
   [ -z \"\$KCUID\" ] && continue
   curl -sS -X PUT -H \"\$A\" -H 'Content-Type: application/json' \"\$KC/admin/realms/uwv/users/\$KCUID\" -d \"{\\\"username\\\":\\\"\$u\\\",\\\"email\\\":\\\"\$u@uwv-platform.local\\\",\\\"emailVerified\\\":true,\\\"enabled\\\":true,\\\"requiredActions\\\":[]}\" -o /dev/null

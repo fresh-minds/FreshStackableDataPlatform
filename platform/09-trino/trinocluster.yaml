@@ -25,13 +25,15 @@ spec:
     catalogLabelSelector:
       matchLabels:
         trino: uwv-trino
-    # Authentication uitgeschakeld voor demo:
-    # - trino-static-uwv: password-file-updater sidecar crashloop
-    # - keycloak-uwv OIDC: issuer-mismatch tussen interne discovery-URL
-    #   en externe issuer-claim die Keycloak adverteert (KC_HOSTNAME=:8443).
-    # Productie: of Keycloak issuer in-cluster resolvable maken (CoreDNS
-    # rewrite + 443:443 port-mapping in k3d), of mTLS via SecretClass tls.
-    authentication: []
+    # Every caller authenticates (ADR-0013):
+    # - services: password (AuthenticationClass trino-static-uwv, one
+    #   account per client, see trino-static-auth.yaml);
+    # - people: a Keycloak access token (JWT, configOverrides below).
+    # No Stackable OIDC class: that one builds the issuer from the internal
+    # Keycloak URL, while Keycloak always issues tokens with its public
+    # hostname, so every token was rejected.
+    authentication:
+      - authenticationClass: trino-static-uwv
     authorization:
       opa:
         configMapName: uwv-opa
@@ -52,6 +54,16 @@ spec:
     configOverrides:
       config.properties:
         http-server.process-forwarded: "true"
+        # Passwords (Stackable writes the password authenticator) plus
+        # Keycloak JWTs. The keys come from the realm's JWKS over the internal
+        # URL. Only tokens with audience "trino" count: the Keycloak client
+        # "jupyter" adds it (mapper trino-audience). The issuer is not pinned
+        # on purpose: it is the public hostname, which differs per
+        # deployment, and the realm's own signing keys already prove origin.
+        http-server.authentication.type: "PASSWORD,JWT"
+        http-server.authentication.jwt.key-file: "http://keycloak.uwv-auth.svc.cluster.local/realms/uwv/protocol/openid-connect/certs"
+        http-server.authentication.jwt.required-audience: "trino"
+        http-server.authentication.jwt.principal-field: "preferred_username"
     roleGroups:
       default:
         replicas: 1

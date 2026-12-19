@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request data access</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --ink: #1d2433; --muted: #5d6677; --line: #dde1e8;
+    --accent: #2453c7; --accent-ink: #fff; --ok: #1f7a46; --warn: #9a6200; --bad: #b42318;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #12151b; --card: #1b2029; --ink: #e8ebf1; --muted: #9aa3b2; --line: #2c3340;
+            --accent: #6b93ff; --accent-ink: #0d1220; --ok: #4cc283; --warn: #e3a93b; --bad: #f2705f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+           padding: 1.25rem 2rem; border-bottom: 1px solid var(--line); background: var(--card); }
+  header h1 { margin: 0; font-size: 1.25rem; }
+  header a { color: var(--accent); }
+  main { max-width: 1040px; margin: 0 auto; padding: 1.5rem 2rem 3rem; }
+  h2 { font-size: 1.05rem; margin: 2rem 0 .75rem; }
+  .lede { color: var(--muted); margin: 0 0 1rem; max-width: 70ch; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1.1rem 1.25rem; margin-bottom: .9rem; }
+  .card h3 { margin: 0 0 .25rem; font-size: 1.05rem; }
+  .meta { color: var(--muted); font-size: .88rem; }
+  .row { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+  details { margin-top: .5rem; font-size: .88rem; }
+  details code { display: block; color: var(--muted); }
+  button { font: inherit; white-space: nowrap; border-radius: 7px; border: 1px solid var(--line); padding: .45rem .9rem; cursor: pointer;
+           background: var(--card); color: var(--ink); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button:disabled { opacity: .55; cursor: default; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th, td { text-align: left; padding: .6rem .8rem; border-bottom: 1px solid var(--line); vertical-align: top; font-size: .9rem; }
+  th { color: var(--muted); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  .status { font-weight: 600; white-space: nowrap; }
+  .s-Open, .s-InProgress, .s-Approved { color: var(--warn); }
+  .s-Granted { color: var(--ok); }
+  .s-Rejected, .s-Revoked, .s-Expired, .s-ManualRevoke { color: var(--bad); }
+  dialog { border: 1px solid var(--line); border-radius: 12px; padding: 0; width: min(560px, 94vw); background: var(--card); color: var(--ink); }
+  dialog::backdrop { background: rgb(0 0 0 / .4); }
+  form { padding: 1.25rem 1.5rem; }
+  form h3 { margin-top: 0; }
+  label { display: block; font-weight: 600; margin: .9rem 0 .25rem; font-size: .9rem; }
+  label small { font-weight: 400; color: var(--muted); }
+  input, textarea { width: 100%; font: inherit; padding: .5rem .6rem; border: 1px solid var(--line); border-radius: 7px;
+                    background: var(--bg); color: var(--ink); }
+  textarea { min-height: 6rem; resize: vertical; }
+  .actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1.2rem; }
+  .msg { padding: .7rem 1rem; border-radius: 8px; margin: 1rem 0; border: 1px solid var(--line); background: var(--card); }
+  .msg.error { border-color: var(--bad); color: var(--bad); }
+  .msg.ok { border-color: var(--ok); color: var(--ok); }
+  .empty { color: var(--muted); font-style: italic; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Request data access</h1>
+  <span class="meta">Signed in as <strong id="me">…</strong> · <a id="om-link" href="#" target="_blank" rel="noopener">OpenMetadata</a></span>
+</header>
+<main>
+  <p class="lede">Ask for read access to a data product. The product's owners review the request in OpenMetadata.
+    Once someone other than you approves it, you get access in Trino (and in tools that query through Trino)
+    within a minute. Access ends automatically when the period you ask for is over.</p>
+  <div id="flash" hidden></div>
+
+  <h2>Data products</h2>
+  <div id="products"><p class="empty">Loading…</p></div>
+
+  <h2>My requests</h2>
+  <div id="requests"><p class="empty">Loading…</p></div>
+</main>
+
+<dialog id="dlg">
+  <form id="req-form" method="dialog">
+    <h3>Request access to <span id="dlg-name"></span></h3>
+    <p class="meta" id="dlg-owners"></p>
+    <label for="purpose">Purpose <small>(what you will use the data for)</small></label>
+    <input id="purpose" name="purpose" required minlength="3" maxlength="200" placeholder="e.g. Quarterly open-source adoption report">
+    <label for="reason">Justification <small>(at least 10 characters)</small></label>
+    <textarea id="reason" name="reason" required minlength="10" maxlength="1500"
+              placeholder="Why do you need this data, and which part of it?"></textarea>
+    <label for="days">Access period in days <small id="days-hint"></small></label>
+    <input id="days" name="days" type="number" min="1" required>
+    <div class="actions">
+      <button type="button" id="cancel">Cancel</button>
+      <button type="submit" class="primary" id="submit">Submit request</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+const BASE = location.pathname.endsWith("/") ? location.pathname : location.pathname + "/";
+let ME = null, CURRENT = null, PRODUCTS = [], REQUESTS = [];
+
+function el(tag, attrs = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const c of children.flat()) if (c != null) e.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return e;
+}
+
+async function api(path, options = {}) {
+  // redirect "manual": without a session the ingress answers with a redirect
+  // to Keycloak, which fetch cannot follow (other origin, "Failed to fetch").
+  const r = await fetch(BASE + "api/" + path, { credentials: "same-origin", redirect: "manual", ...options,
+    headers: { "Content-Type": "application/json", ...(options.headers || {}) } });
+  if (r.type === "opaqueredirect" || r.status === 401) {  // portal session missing or expired: sign in again and come back
+    // Inside the portal's iframe, sign in in the top window: Keycloak does
+    // not let itself be framed.
+    let w = window;
+    try { if (window.top !== window && window.top.location.pathname) w = window.top; } catch (e) { /* other origin */ }
+    w.location.href = "/oauth2/start?rd=" + encodeURIComponent(w.location.pathname);
+    throw new Error("Not signed in");
+  }
+  const body = r.headers.get("content-type")?.includes("json") ? await r.json() : await r.text();
+  if (!r.ok) throw new Error(typeof body === "object" ? (body.detail?.[0]?.msg || body.detail || r.statusText) : body);
+  return body;
+}
+
+function flash(text, kind) {
+  const f = document.getElementById("flash");
+  f.className = "msg " + kind; f.textContent = text; f.hidden = false;
+  f.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+const fmtDate = ms => ms ? new Date(ms).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "—";
+
+function renderProducts(products, requests) {
+  const box = document.getElementById("products");
+  box.replaceChildren();
+  if (!products.length) { box.append(el("p", { class: "empty" }, "No data products are published yet.")); return; }
+  const active = new Set(requests.filter(r => ["Open", "InProgress", "Approved", "Granted"].includes(r.status) && r.about_type === "dataProduct")
+                                 .map(r => r.about));
+  for (const p of products) {
+    const pending = active.has(p.fqn);
+    box.append(el("div", { class: "card" },
+      el("div", { class: "row" },
+        el("div", {},
+          el("h3", {}, p.name),
+          el("div", { class: "meta" },
+            [p.domains.length ? "Domain " + p.domains.join(", ") : null,
+             "Owners " + (p.owners.join(", ") || "none: platform admins review"),
+             p.tables.length + " table" + (p.tables.length === 1 ? "" : "s")].filter(Boolean).join(" · ")),
+          p.description ? el("p", { class: "meta" }, p.description.slice(0, 280) + (p.description.length > 280 ? "…" : "")) : null),
+        el("div", {},
+          el("button", { class: "primary", ...(pending ? { disabled: "" } : {}), onclick: () => openDialog(p) },
+             pending ? "Requested" : "Request access"))),
+      p.tables.length ? el("details", {}, el("summary", {}, "Tables"), p.tables.map(t => el("code", {}, t))) : null,
+      el("div", { class: "meta" }, el("a", { href: p.url, target: "_blank", rel: "noopener" }, "View in OpenMetadata"))));
+  }
+}
+
+function renderRequests(requests) {
+  const box = document.getElementById("requests");
+  box.replaceChildren();
+  if (!requests.length) { box.append(el("p", { class: "empty" }, "You have not requested access yet.")); return; }
+  box.append(el("table", {},
+    el("thead", {}, el("tr", {}, ["Request", "Data", "Status", "Approved by", "Access until", "Note"].map(h => el("th", {}, h)))),
+    el("tbody", {}, requests.map(r => el("tr", {},
+      el("td", {}, r.task || "—", el("div", { class: "meta" }, fmtDate(r.created_at))),
+      el("td", {}, r.about, el("div", { class: "meta" }, r.role || "")),
+      el("td", {}, el("span", { class: "status s-" + r.status }, r.status === "ManualRevoke" ? "Being revoked" : r.status)),
+      el("td", {}, r.approved_by || "—"),
+      el("td", {}, fmtDate(r.expires_at)),
+      el("td", { class: "meta" }, r.comment || ""))))));
+}
+
+function openDialog(p) {
+  CURRENT = p;
+  document.getElementById("dlg-name").textContent = p.name;
+  document.getElementById("dlg-owners").textContent =
+    "Reviewed by: " + (p.owners.join(", ") || "platform admins") + ". You cannot approve your own request.";
+  document.getElementById("req-form").reset();
+  const days = document.getElementById("days");
+  days.value = ME.default_days; days.max = ME.max_days;
+  document.getElementById("days-hint").textContent = `(at most ${ME.max_days})`;
+  document.getElementById("dlg").showModal();
+}
+
+document.getElementById("cancel").addEventListener("click", () => document.getElementById("dlg").close());
+document.getElementById("req-form").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const f = new FormData(ev.target), btn = document.getElementById("submit");
+  btn.disabled = true;
+  try {
+    const r = await api("requests", { method: "POST", body: JSON.stringify({
+      data_product: CURRENT.fqn, purpose: f.get("purpose"), reason: f.get("reason"), days: Number(f.get("days")) }) });
+    document.getElementById("dlg").close();
+    flash(`Request ${r.task} for ${CURRENT.name} was sent to the owners for review.`, "ok");
+    // OpenMetadata lists a new task a moment after creating it: show it now, refresh shortly.
+    await load([r]);
+    setTimeout(() => load().catch(() => {}), 4000);
+  } catch (e) {
+    flash("Could not submit the request: " + e.message, "error");
+    document.getElementById("dlg").close();
+  } finally { btn.disabled = false; }
+});
+
+async function load(justFiled = []) {
+  const [products, requests] = await Promise.all([api("data-products"), api("requests")]);
+  const known = new Set(requests.map(r => r.task));
+  PRODUCTS = products;
+  REQUESTS = [...justFiled.filter(r => !known.has(r.task)), ...requests];
+  renderProducts(PRODUCTS, REQUESTS);
+  renderRequests(REQUESTS);
+}
+
+(async () => {
+  try {
+    ME = await api("me");
+    document.getElementById("me").textContent = ME.user;
+    document.getElementById("om-link").href = ME.om_ui;
+    await load();
+    setInterval(() => load().catch(() => {}), 30000);
+  } catch (e) {
+    if (e.message !== "Not signed in") flash("Could not load: " + e.message, "error");
+  }
+})();
+</script>
+</body>
+</html>

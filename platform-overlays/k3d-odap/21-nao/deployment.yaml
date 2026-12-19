@@ -1,0 +1,99 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nao
+  namespace: odap-platform
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: nao
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: nao
+    spec:
+      automountServiceAccountToken: false
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "2"
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: init-context-sync
+          image: getnao/nao:0.4.11
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set -e
+              echo "Seeding /app/context from /seed ..."
+              cp -L /seed/nao_config.yaml /app/context/nao_config.yaml
+              cp -L /seed/RULES.md        /app/context/RULES.md
+              mkdir -p /app/context/databases
+              # Business definitions of the DFU demo (Apache Ossie semantic model +
+              # ontology), from ConfigMap dfu-opensource-usage-semantic (demo deploy.sh).
+              if [ -f /seed-semantic/dfu.semantic_model.yaml ]; then
+                mkdir -p /app/context/semantic
+                cp -L /seed-semantic/*.yaml /app/context/semantic/
+              fi
+              echo "Running nao sync against Trino (gold + silver) ..."
+              cd /app/context && nao sync || echo "WARN: nao sync reported errors (continuing with partial context)"
+          env:
+            - name: TRINO_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: trino-static-users, key: nao-agent }
+          volumeMounts:
+            - { name: context, mountPath: /app/context }
+            - { name: context-seed, mountPath: /seed, readOnly: true }
+            - { name: semantic-seed, mountPath: /seed-semantic, readOnly: true }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+      containers:
+        - name: nao
+          image: getnao/nao:0.4.11
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 5005
+          env:
+            - name: TRINO_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: trino-static-users, key: nao-agent }
+          envFrom:
+            - configMapRef:
+                name: nao
+            - secretRef:
+                name: nao
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            failureThreshold: 5
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            initialDelaySeconds: 25
+            periodSeconds: 10
+            failureThreshold: 8
+          resources:
+            requests: { cpu: 200m, memory: 512Mi }
+            limits:   { cpu: 2000m, memory: 2Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - { name: context, mountPath: /app/context }
+      volumes:
+        - name: context
+          emptyDir: {}
+        - name: context-seed
+          configMap:
+            name: nao-context-seed
+        - name: semantic-seed
+          configMap:
+            name: dfu-opensource-usage-semantic
+            optional: true        # nao starts without the DFU demo too

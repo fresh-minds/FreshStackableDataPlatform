@@ -1,4 +1,4 @@
-# oauth2-proxy als aparte Deployment — identiek aan 17-multica, alleen
+# oauth2-proxy als aparte Deployment — standaard platform-patroon, alleen
 # één upstream (de Bun backend bedient frontend én API).
 #
 # De ingress wijst alleen op deze Service; oauth2-proxy proxiet door naar

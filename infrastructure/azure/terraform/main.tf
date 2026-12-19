@@ -74,7 +74,7 @@ resource "azurerm_kubernetes_cluster" "aks" {
 # ---- User node pool ----
 #
 # Application workloads (Stackable services, OpenMetadata, Keycloak, Portal,
-# Multica, Vector, etc.). Autoscaler scales 1..4 nodes on demand.
+# Vector, etc.). Autoscaler scales 1..4 nodes on demand.
 resource "azurerm_kubernetes_cluster_node_pool" "user" {
   count                 = var.user_pool_enabled ? 1 : 0
   name                  = "user"

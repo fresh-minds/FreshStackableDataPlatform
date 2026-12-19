@@ -48,7 +48,7 @@ spec:
       template:
         spec:
           serviceAccountName: postgres-backup
-          restartPolicy: OnFailure
+          restartPolicy: Never
           securityContext:
             runAsNonRoot: true
             runAsUser: 1001
@@ -56,8 +56,13 @@ spec:
             fsGroup: 1001
             seccompProfile:
               type: RuntimeDefault
-          containers:
-            - name: backup
+          # Two steps, because no single image has both tools: the bitnami
+          # Postgres image has pg_dumpall but no curl/mc, and the MinIO image
+          # (the server's own, so already on the nodes) ships mc. Until
+          # 2026-12-16 the job downloaded an amd64 mc with curl and never
+          # ran once.
+          initContainers:
+            - name: dump
               image: docker.io/bitnamilegacy/postgresql:17
               imagePullPolicy: IfNotPresent
               env:
@@ -72,87 +77,74 @@ spec:
                     secretKeyRef:
                       name: postgres-postgresql
                       key: postgres-password
+              command: ["/bin/bash", "-euo", "pipefail", "-c"]
+              args:
+                - |
+                  echo "[$(date -u +%FT%TZ)] pg_dumpall against ${PGHOST}"
+                  pg_dumpall --clean --if-exists --no-role-passwords \
+                    | gzip -9 > /work/dump.sql.gz
+                  echo "[$(date -u +%FT%TZ)] dump complete ($(stat -c '%s' /work/dump.sql.gz) bytes)"
+              resources:
+                requests: { cpu: 100m, memory: 256Mi, ephemeral-storage: 2Gi }
+                limits: { cpu: 1000m, memory: 1Gi, ephemeral-storage: 4Gi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: { drop: ["ALL"] }
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+          containers:
+            - name: upload
+              image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+              imagePullPolicy: IfNotPresent
+              env:
+                # Literal values: ConfigMap platform-config and Secret
+                # minio-s3-credentials exist only in uwv-platform, so the
+                # job could not start there. MinIO serves TLS only.
                 - name: S3_ENDPOINT
-                  valueFrom:
-                    configMapKeyRef:
-                      name: platform-config
-                      key: S3_ENDPOINT
+                  value: https://minio.uwv-platform.svc.cluster.local:9000
+                - name: BUCKET
+                  value: uwv-meta
                 - name: S3_ACCESS_KEY
                   valueFrom:
                     secretKeyRef:
-                      name: minio-s3-credentials
+                      name: postgres-backup-s3
                       key: accessKey
                 - name: S3_SECRET_KEY
                   valueFrom:
                     secretKeyRef:
-                      name: minio-s3-credentials
+                      name: postgres-backup-s3
                       key: secretKey
-                - name: BUCKET
-                  valueFrom:
-                    configMapKeyRef:
-                      name: platform-config
-                      key: BUCKET_META
+                - name: MC_CONFIG_DIR
+                  value: /work/.mc
               command: ["/bin/bash", "-euo", "pipefail", "-c"]
               args:
                 - |
-                  set -euo pipefail
-                  DATE=$(date -u +%Y-%m-%d)
-                  TIMESTAMP=$(date -u +%H%M%S)
-                  DUMP_FILE="/tmp/dump.sql.gz"
-                  S3_KEY="backups/postgres/${DATE}/dump-${TIMESTAMP}.sql.gz"
-
-                  echo "[$(date -u +%FT%TZ)] starting pg_dumpall against ${PGHOST}"
-                  pg_dumpall --clean --if-exists \
-                    --no-role-passwords \
-                    | gzip -9 > "${DUMP_FILE}"
-                  SIZE=$(stat -c '%s' "${DUMP_FILE}")
-                  echo "[$(date -u +%FT%TZ)] dump complete (${SIZE} bytes)"
-
-                  # Install mc (MinIO client) — small static binary.
-                  if ! command -v mc >/dev/null; then
-                    curl -fsSL -o /tmp/mc \
-                      https://dl.min.io/client/mc/release/linux-amd64/mc
-                    chmod +x /tmp/mc
-                    export PATH="/tmp:${PATH}"
-                  fi
-                  mc alias set --quiet uwv \
-                    "${S3_ENDPOINT}" "${S3_ACCESS_KEY}" "${S3_SECRET_KEY}"
-                  mc cp --quiet "${DUMP_FILE}" "uwv/${BUCKET}/${S3_KEY}"
-                  echo "[$(date -u +%FT%TZ)] uploaded to ${BUCKET}/${S3_KEY}"
-
-                  # Retention: drop dumps older than 30 days.
-                  CUTOFF=$(date -u -d '30 days ago' +%Y-%m-%d)
-                  mc ls "uwv/${BUCKET}/backups/postgres/" 2>/dev/null \
-                    | awk -v cutoff="${CUTOFF}" '{
-                        # Object name is the 6th column (mc default output).
-                        name=$NF
-                        gsub(/\/$/, "", name)
-                        if (name < cutoff) print name
-                      }' \
-                    | while read -r OLD; do
-                        [ -z "${OLD}" ] && continue
-                        echo "[$(date -u +%FT%TZ)] expiring ${OLD}"
-                        mc rm --quiet --recursive --force "uwv/${BUCKET}/backups/postgres/${OLD}" || true
-                      done
-
+                  mkdir -p "${MC_CONFIG_DIR}/certs/CAs"
+                  cp /etc/platform-ca/ca.crt "${MC_CONFIG_DIR}/certs/CAs/platform-ca.crt"
+                  mc alias set --quiet uwv "${S3_ENDPOINT}" "${S3_ACCESS_KEY}" "${S3_SECRET_KEY}" >/dev/null
+                  KEY="backups/postgres/$(date -u +%Y-%m-%d)/dump-$(date -u +%H%M%S).sql.gz"
+                  mc cp --quiet /work/dump.sql.gz "uwv/${BUCKET}/${KEY}"
+                  echo "[$(date -u +%FT%TZ)] uploaded to ${BUCKET}/${KEY}"
+                  # Retention: 30 days.
+                  mc rm --quiet --recursive --force --older-than 30d "uwv/${BUCKET}/backups/postgres/" || true
                   echo "[$(date -u +%FT%TZ)] backup OK"
               resources:
-                requests:
-                  cpu: 100m
-                  memory: 256Mi
-                  ephemeral-storage: 2Gi
-                limits:
-                  cpu: 1000m
-                  memory: 1Gi
-                  ephemeral-storage: 4Gi
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { cpu: 500m, memory: 512Mi }
               securityContext:
                 allowPrivilegeEscalation: false
-                readOnlyRootFilesystem: false  # writes dump to /tmp
                 capabilities: { drop: ["ALL"] }
               volumeMounts:
-                - name: tmp
-                  mountPath: /tmp
+                - name: work
+                  mountPath: /work
+                - name: platform-ca
+                  mountPath: /etc/platform-ca
+                  readOnly: true
           volumes:
-            - name: tmp
+            - name: work
               emptyDir:
                 sizeLimit: 4Gi
+            - name: platform-ca
+              configMap:
+                name: uwv-ca-bundle

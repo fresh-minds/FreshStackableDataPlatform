@@ -49,7 +49,7 @@ platform om:
 |---|---|---|
 | `bronze` | **JIT** — moet aanvragen | Via Trino, alleen na ticket-id in PR/PR-comment |
 | `silver`, `gold` | **Indirect** — via dbt-runs en CI | Niet direct queryen voor business-doel |
-| `sensitive`, `sandbox` | **Nee** | Alleen domein-rollen / researcher |
+| `sensitive`, `sandbox` | **Nee** | Alleen via een data-access-grant |
 
 ### 3.2 JIT-procedure
 
@@ -71,10 +71,10 @@ zuinig: **kijk niet meer dan nodig**.
 
 **Scenario.** Beleid vraagt om data van een nieuw bronsysteem `xyz`.
 
-1. **Ontwerp**: schrijf een mini-spec in `docs/use-cases/uc-xyz.md` (entiteiten, classificatie, doelbinding, bewaartermijn).
+1. **Ontwerp**: schrijf een mini-spec voor de use-case (entiteiten, classificatie, doelbinding, bewaartermijn).
 2. **NiFi-flow**: kopieer template `nifi-flows/templates/delta/source-xyz/` aan, pas processors aan.
 3. **Kafka-topic**: definieer `uwv.xyz.event` in `platform/06-kafka/topics.yaml`.
-4. **Spark-job**: voeg `streaming-bronze-xyz.yaml` toe; gebruik helper `lakehouse_io.write_delta()`.
+4. **Spark-job** (optioneel): voeg een `SparkApplication` toe; lees `TABLE_FORMAT` uit env (zie `platform/08-spark/README.md`).
 5. **Schema in HMS**: `CREATE TABLE bronze.uwv.xyz_events (...) USING DELTA LOCATION 's3a://uwv-bronze/xyz/'`.
 6. **dbt-stg**: `dbt/models/staging/stg_xyz.sql` met basisvalidatie.
 7. **OPA-update**: voeg purpose toe in `data/uwv_role_mappings.json::resource_purposes`.
@@ -126,7 +126,7 @@ Run: `dbt run --select mart_xyz_daily && dbt test --select mart_xyz_daily`.
 
 ### 4.3 Workflow C — Streaming-job debuggen
 
-**Scenario.** Spark-job hangt in `streaming-bronze-wia`.
+**Scenario.** Spark-job hangt in `streaming-bronze`.
 
 1. `kubectl get sparkapp -n uwv-platform`
 2. `kubectl logs -n uwv-platform <driver-pod>`
@@ -165,7 +165,7 @@ Hive-metastore lock.
 Stel: een dbt-test faalt met `IBAN format invalid`. Je wilt zien hoe de
 ruwe IBAN binnenkomt vanuit bronze.
 
-1. Open ticket: "TICKET-1234: debug iban-validatie WIA-aanvraag, bronze toegang 4u"
+1. Open ticket: "TICKET-1234: debug iban-validatie in bronze, bronze toegang 4u"
 2. Platform-admin keurt goed
 3. Query met ticket-id:
    ```sql

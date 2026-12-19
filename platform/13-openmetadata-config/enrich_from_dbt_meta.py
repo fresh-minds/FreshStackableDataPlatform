@@ -6,7 +6,7 @@ tabellen in OM bestaan. Per dbt-model:
   - Doelbinding.*, LegalBasis.*, Confidentiality.*, AI.Risk-*   → tags
   - CGM.<term>                                                  → glossary-terms
   - meta.eigenaar (divisie_*)                                   → owner (team)
-  - config.tags (uc01 / uc11 / cross / sandbox / marts)         → Tier1..4
+  - config.tags (cross / sandbox / marts)                       → Tier1..4
   - meta.bewaartermijn_jaren / dpia_id / risk-flags             → Custom Properties
   - meta.pii_kolommen[]                                         → PII.* op kolom
   - meta.domain                                                  → OM Domain
@@ -385,7 +385,7 @@ def resolve_domain(node: dict, mapping: dict) -> dict | None:
 
 def resolve_data_products(node: dict, mapping: dict) -> list[dict]:
     """Match dbt config.tags tegen data_products[].dbt_tag. Zelfde tabel kan
-    in meerdere data-products zitten (UC11 events + phases delen 'uc11')."""
+    in meerdere data-products zitten (bv. events + phases delen één tag)."""
     config_tags = {
         str(t).lower() for t in (node.get("config") or {}).get("tags") or []
     }

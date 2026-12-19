@@ -1,15 +1,11 @@
 # Service + Ingress voor Spark UI via SparkHistoryServer.
 #
-# Vóór: eigen Service selecteerde `spark-app-name=streaming-bronze,
-# spark-role=driver` → bereik baar zolang die driver draait. Batch-jobs leven
-# seconden tot minuten dus geeft de ingress meestal 503.
-#
-# Nu: route naar de SparkHistoryServer (zie history-server.yaml). Die leest
+# Route naar de SparkHistoryServer (zie history-server.yaml). Die leest
 # event-logs uit s3a://uwv-checkpoints/spark-events/ en serveert UI op 18080.
 # Permanent beschikbaar, toont alle historische én actieve runs.
 #
 # Wat krijg je op https://spark.uwv-platform.local:8443/ ?
-#   - Lijst van completed applications (silver-wia-*, gold-wia-*, seed-bronze-wia)
+#   - Lijst van completed applications
 #   - Per app: Jobs/Stages/Tasks/SQL/Environment tabs zoals een live UI
 #   - Geen SSO — Spark UI heeft geen native auth. Acceptabel voor dev/k3d.
 ---

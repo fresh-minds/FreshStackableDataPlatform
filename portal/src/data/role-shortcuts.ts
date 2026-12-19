@@ -44,43 +44,7 @@ export function toEmbedHref(s: Shortcut): string {
 }
 
 export const shortcuts: Record<RoleId, Shortcut[]> = {
-  wia_beoordelaar: [
-    { title: 'WIA Funnel dashboard', hint: 'Voorraad en doorlooptijden in jouw regio', component: 'superset', href: 'https://superset.uwv-platform.local:8443/dashboard/list/?filters=(slug:wia-funnel)' },
-    { title: 'SQL Lab — open > 8 weken', hint: 'Wettelijke termijn-overschrijdingen', component: 'superset', href: 'https://superset.uwv-platform.local:8443/sqllab/' },
-    { title: 'Tabel: silver.wia.aanvraag', hint: 'Definities en eigenaren opzoeken', component: 'openmetadata', href: 'https://openmetadata.uwv-platform.local:8443/table/trino.silver.wia.aanvraag' },
-  ],
-  ww_handhaver: [
-    { title: 'WW Risk dashboard', hint: 'Risico-scores per dossier', component: 'superset', href: 'https://superset.uwv-platform.local:8443/dashboard/list/?filters=(slug:ww-risk)' },
-    { title: 'Lineage WW-funnel', hint: 'Bron → silver → gold', component: 'openmetadata', href: 'https://openmetadata.uwv-platform.local:8443/lineage/trino.gold.uc03_ww_risk' },
-  ],
-  wajong_arbeidsdeskundige: [
-    { title: 'UC02 Wajong dashboard', hint: 'Reïntegratie-trajecten', component: 'superset', href: 'https://superset.uwv-platform.local:8443/dashboard/list/?filters=(slug:uc02-wajong)' },
-    { title: 'Glossary: „participatie” termen', hint: 'Begrippen opéén plek', component: 'openmetadata', href: 'https://openmetadata.uwv-platform.local:8443/glossary' },
-  ],
-  crm_medewerker: [
-    { title: 'Klant 360 (UC-05)', hint: 'BSN gemaskeerd, alleen klantcontact-doel', component: 'superset', href: 'https://superset.uwv-platform.local:8443/dashboard/list/?filters=(slug:client-360)' },
-    { title: 'Tabel: gold.uc05_client_360', hint: 'Welke kolommen je ziet', component: 'openmetadata', href: 'https://openmetadata.uwv-platform.local:8443/table/trino.gold.uc05_client_360' },
-  ],
-  fez_analist: [
-    { title: 'Lastprognose (UC-06)', hint: 'Geaggregeerde uitkeringen, geen PII', component: 'superset', href: 'https://superset.uwv-platform.local:8443/dashboard/list/?filters=(slug:uc06-lastprognose)' },
-    { title: 'Tabel: gold.uc06_lastprognose', hint: 'Definities + eigenaar', component: 'openmetadata', href: 'https://openmetadata.uwv-platform.local:8443/table/trino.gold.uc06_lastprognose' },
-    { title: 'UWV Lab — ad-hoc analyse', hint: 'Notebook met polars/pandas op gold-aggregaten', component: 'jupyter', href: 'https://jupyter.uwv-platform.local:8443' },
-  ],
-  smz_planner: [
-    { title: 'SMZ Capaciteitsplanning', hint: 'UC-08 — geen cliënt-PII', component: 'superset', href: 'https://superset.uwv-platform.local:8443/dashboard/list/?filters=(slug:uc08-smz)' },
-    { title: 'Glossary: spreekuur-typen', hint: 'Welke planning-categorieën bestaan', component: 'openmetadata', href: 'https://openmetadata.uwv-platform.local:8443/glossary' },
-  ],
-  proactief_dienstverlener: [
-    { title: 'TW-eligibility werklijst', hint: 'UC-04 — opt-out gefilterd', component: 'superset', href: 'https://superset.uwv-platform.local:8443/dashboard/list/?filters=(slug:uc04-tw)' },
-    { title: 'Doelbinding & opt-out', hint: 'Welke regels gelden voor proactief contact', component: 'openmetadata', href: 'https://openmetadata.uwv-platform.local:8443/glossary/term/proactieve_dienstverlening' },
-  ],
-  researcher: [
-    { title: 'UWV Lab (notebooks)', hint: 'Jupyter + Trino + Delta — research op sandbox-data, versioneer met Git', component: 'jupyter', href: 'https://jupyter.uwv-platform.local:8443' },
-    { title: 'Lineage UC-09', hint: 'Hoe het sandbox-panel is opgebouwd', component: 'openmetadata', href: 'https://openmetadata.uwv-platform.local:8443/lineage/trino.sandbox.uc09_research' },
-  ],
   data_steward: [
-    { title: 'DQ-overzicht (alle UCs)', hint: 'Cross-UC violations + DQ-score per use-case', component: 'superset', href: 'https://superset.uwv-platform.local:8443/dashboard/list/?filters=(slug:dq-overview)' },
-    { title: 'DQ-violations detail', hint: 'Drill-down per check × severity', component: 'superset', href: 'https://superset.uwv-platform.local:8443/dashboard/list/?filters=(slug:dq-violations-detail)' },
     { title: 'Data Quality dashboard', hint: 'DQ-checks en profielen', component: 'openmetadata', href: 'https://openmetadata.uwv-platform.local:8443/data-quality' },
     { title: 'Glossary onderhouden', hint: 'Termen, eigenaars, classificaties', component: 'openmetadata', href: 'https://openmetadata.uwv-platform.local:8443/glossary' },
     { title: 'dbt docs — modellen & tests', hint: 'Statische export van dbt-projectdefinities', component: 'dbt-docs', href: '/dbt-docs.html' },
@@ -100,5 +64,15 @@ export const shortcuts: Record<RoleId, Shortcut[]> = {
     { title: 'Keycloak admin', hint: 'Users, rollen, MFA', component: 'keycloak', href: 'https://keycloak.uwv-platform.local:8443/admin' },
     { title: 'OpenSearch Dashboards', hint: 'Discover op uwv-logs-* — audit + applicatie-logs', component: 'opensearch', href: 'https://opensearch.uwv-platform.local:8443/app/data-explorer/discover' },
     { title: 'Break-glass procedure', hint: 'Alleen in nood; alles wordt gelogd', component: 'opa', href: 'docs/runbook.md' },
+  ],
+  platform_reader: [
+    { title: 'Superset dashboards', hint: 'Alle dashboards bekijken (alleen-lezen)', component: 'superset', href: 'https://superset.uwv-platform.local:8443/dashboard/list/' },
+    { title: 'SQL Lab (alleen-lezen)', hint: 'SELECT-queries op bronze/silver/gold (PII gemaskeerd)', component: 'superset', href: 'https://superset.uwv-platform.local:8443/sqllab/' },
+    { title: 'OpenMetadata catalog', hint: 'Tabellen, lineage, glossary en datakwaliteit bekijken', component: 'openmetadata', href: 'https://openmetadata.uwv-platform.local:8443/explore' },
+    { title: 'dbt docs — modellen & lineage', hint: 'Statische documentatie en lineage-graaf', component: 'dbt-docs', href: '/dbt-docs.html' },
+    { title: 'Airflow DAGs (Viewer)', hint: 'Pipelines, runs en logs bekijken (geen triggers)', component: 'airflow', href: 'https://airflow.uwv-platform.local:8443' },
+    { title: 'MinIO buckets (alleen-lezen)', hint: 'Object store bladeren zonder upload/delete', component: 'minio', href: '/go/minio/' },
+    { title: 'Grafana dashboards (Viewer)', hint: 'Metrics en logs bekijken (alleen-lezen)', component: 'grafana', href: '/embed/grafana/' },
+    { title: 'OpenSearch logs', hint: 'Platform- en audit-logs doorzoeken', component: 'opensearch', href: 'https://opensearch.uwv-platform.local:8443/app/data-explorer/discover' },
   ],
 };

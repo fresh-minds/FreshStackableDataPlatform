@@ -82,9 +82,9 @@ Maak een glossary-term aan — als die nog niet bestaat:
 Term: branchecode (SBI)
 Definitie: Vier-cijferige code volgens de Standaard Bedrijfsindeling van
    het CBS (2008-versie), aangeleverd door werkgever bij polisinschrijving.
-Bron: silver.ww.aanvraag.werkgever_branchecode
+Bron: silver.<domein>.aanvraag.werkgever_branchecode
 Eigenaar: data.steward@uwv-platform.local
-Use cases: UC-03 (handhaving), UC-06 (lastprognose) — branche-trends
+Toepassingen: handhaving, lastprognose — branche-trends
 ```
 
 ## Stap 4 — DQ-tests checken
@@ -100,13 +100,13 @@ Voor jou geen verdere actie hier, maar je hebt het wel gezien.
 
 Open
 [uwv_role_mappings.json](https://vscode.dev/github.com/UWV/UDP_Stackable/blob/main/opa-policies-src/data/uwv_role_mappings.json)
-in vscode.dev. Onder `roles.ww_handhaver.unmasked_columns` voeg je:
+in vscode.dev. Onder `roles.audit_analist.unmasked_columns` voeg je:
 
 ```json
-"silver.ww.aanvraag.werkgever_branchecode"
+"silver.<domein>.aanvraag.werkgever_branchecode"
 ```
 
-Voor `crm_medewerker` is de kolom niet relevant — niet toevoegen. Default
+Voor `verkoop_analist` is de kolom niet relevant — niet toevoegen. Default
 is "niet zichtbaar" voor onbekende rollen, dat is bewust restrictief.
 
 ## Stap 6 — review afsluiten
@@ -117,7 +117,7 @@ Comment op de PR:
 Approved.
 Tags: bedrijfsdata, intern_gebruik
 Glossary: branchecode (SBI) — koppeling toegevoegd
-OPA: ww_handhaver krijgt unmasked toegang; andere rollen niet
+OPA: audit_analist krijgt unmasked toegang; andere rollen niet
 DQ: not_null + relationships geconfigureerd door @engineer
 ```
 

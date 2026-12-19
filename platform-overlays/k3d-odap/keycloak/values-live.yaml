@@ -1,0 +1,54 @@
+# Live-cluster (k3d-odap, public domain) values for the bitnami Keycloak release
+# `keycloak` in odap-auth, on top of the release's own values.
+#
+# Why: in October Keycloak's public hostname was set with `kubectl patch`
+# (StatefulSet env KC_HOSTNAME and ConfigMap keycloak-env-vars), so every
+# `helm upgrade` fails with a server-side-apply conflict; revision 4
+# (2026-12-17) failed that way after applying only the metrics Service and
+# ServiceMonitor. These values make Helm render the live hostname itself.
+#
+# The ConfigMap's KEYCLOAK_HOSTNAME follows ingress.hostname
+# (keycloak.odap.local, which must stay: it is the in-cluster Ingress); the
+# KC_HOSTNAME env below takes precedence over it in Keycloak.
+#
+# Upgrade (restarts Keycloak, so every SSO login briefly fails):
+#   helm -n odap-auth get values keycloak -o yaml > /tmp/kc-values.yaml
+#   helm -n odap-auth upgrade keycloak bitnami/keycloak --version 22.2.6 \
+#     -f /tmp/kc-values.yaml -f platform-overlays/k3d-odap/keycloak/values-live.yaml \
+#     --force-conflicts
+extraEnvVars:
+  - name: KC_HOSTNAME
+    value: https://keycloak.eu-sovereigndataplatform.com
+  - name: KC_HOSTNAME_STRICT
+    value: "false"
+  - name: KC_HOSTNAME_STRICT_BACKCHANNEL
+    value: "false"
+  - name: KC_PROXY_HEADERS
+    value: xforwarded
+  # explicit env wins over the ConfigMap's keycloak.odap.local value (envFrom)
+  - name: KEYCLOAK_HOSTNAME
+    value: https://keycloak.eu-sovereigndataplatform.com/
+
+networkPolicy:
+  extraIngress:
+    - ports:
+        - port: 9000
+          protocol: TCP
+      from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: odap-monitoring
+
+metrics:
+  enabled: true
+  service:
+    extraPorts:
+      - name: metrics
+        port: 9000
+        protocol: TCP
+        targetPort: 9000
+  serviceMonitor:
+    enabled: true
+    port: metrics
+    endpoints:
+      - path: /metrics

@@ -1,0 +1,25 @@
+# Routes in-cluster requests for ollama.odap-platform.svc.cluster.local:11434
+# to the GPU-accelerated odap-ollama container attached to the k3d-odap-platform
+# Docker network.
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama
+  namespace: odap-platform
+spec:
+  ports:
+    - name: http
+      port: 11434
+      targetPort: 11434
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: ollama
+  namespace: odap-platform
+subsets:
+  - addresses:
+      - ip: 172.20.0.6
+    ports:
+      - name: http
+        port: 11434

@@ -1,53 +1,53 @@
-"""OpenMetadata → Keycloak access bridge.
+"""om-access-bridge: OpenMetadata Data Access Requests -> Keycloak + OPA (ADR-0008).
 
-Twee kanten:
+OpenMetadata 2.x has a first-class task type for access requests
+(`DataAccessRequest`) with a lifecycle Open -> Approved -> Granted ->
+Revoked/Expired. The open-source edition ships the task type but not the
+"Request access" button or the Policy Agent that carries out grants, and the
+Policy Agent has no Trino support anyway. This bridge supplies both halves:
 
-  1. Webhook-receiver: ontvangt taskResolved-events van OpenMetadata,
-     verifieert HMAC, kent rol `data_access:<catalog>.<schema>` toe aan
-     de aanvrager in Keycloak.
+1. Request. A logged-in portal user asks for access to a data product (or a
+   Trino table) at /access-request-api/. The ingress authenticates the call
+   with the portal's oauth2-proxy and forwards the user's Keycloak access
+   token; the bridge verifies its signature and files the task in
+   OpenMetadata *as that user* (bot impersonation, X-Impersonate-User), with
+   the bridge bot as reviewer.
 
-  2. Portal-API: POST /api/request maakt namens de gebruiker een access-
-     request Task aan in OpenMetadata (conventie "Request Access" in
-     description). Hiermee hoeft de eindgebruiker OM niet in om de Task
-     handmatig in te vullen — het portal-formulier doet dat via deze
-     endpoint.
+2. Approval. OpenMetadata routes the task through the workflow
+   DataAccessRequestTaskWorkflow (workflows/, installed by this bridge) to the
+   asset's owners. They approve or reject it in OpenMetadata; the requester
+   can never approve their own request.
 
-Endpoints:
+3. Enforcement. The bridge reconciles every RECONCILE_INTERVAL_SECONDS, and
+   at once when OpenMetadata calls the webhook:
 
-    POST /webhooks/om      — primaire webhook-receiver (HMAC)
-    POST /api/request      — portal-facing: maak een access-request Task
-    POST /replay/{task_id} — manueel her-toepassen (bij offline-misser)
-    GET  /health           — liveness probe
+     Approved      grant the Keycloak realm role, publish the OPA grants,
+                   resolve `markAsGranted`                    -> Granted
+     Granted       expiry date passed? resolve `expire`       -> ManualRevoke
+     ManualRevoke  remove the role unless another Granted request still
+                   needs it, publish the OPA grants, resolve
+                   `markAsRevoked` / `markAsExpired`          -> Revoked/Expired
 
-Event-shape (subset van OM's webhook payload):
+   Keycloak is reconciled declaratively: a realm role the bridge created
+   (attribute managedBy=om-access-bridge) holds exactly the users with a live
+   grant, so a grant left behind by a failed run or a manual edit is removed.
 
-    {
-      "entityType": "task",
-      "eventType":  "taskResolved",
-      "task": {
-        "id":          "<uuid>",
-        "status":      "Closed",
-        "resolution":  "approved" | "rejected",
-        "assignees":   [{"name": "data.steward", ...}],
-        "createdBy":   "wia.beoordelaar",
-        "about":       "trino.gold.uc05_client_360.mart_uc05_client_360"
-      }
-    }
+   OPA reads ConfigMap opa-access-grants and allows Trino access per username
+   (opa-policies-src/trino/trino-access-grants.rego).
 
-`about` is de OpenMetadata FQN van de target — voor tables:
-`<service>.<database>.<schema>.<table>`. We mappen de eerste twee dotted
-segmenten naar `<catalog>.<schema>` (database = catalog in Trino-context).
+Roles:
 
-Security: HMAC-SHA256 over de raw body met shared secret in env
-`OM_WEBHOOK_SECRET`; header `X-OM-Signature: sha256=<hex>`. Replay-window:
-±300s op `X-OM-Timestamp` (unix-seconds). Idempotent: zelfde task-id
-twee keer is een no-op.
+    <#E::dataProduct::NAME>                   -> data_product:NAME
+    <#E::table::trino.CATALOG.SCHEMA.TABLE>   -> data_access:CATALOG.SCHEMA
+
+OpenMetadata stays the source of truth: the webhook body is never trusted,
+it only triggers a reconcile that reads the tasks through the API.
 """
 
 from __future__ import annotations
 
+import asyncio
 import base64
-import binascii
 import hashlib
 import hmac
 import json
@@ -55,715 +55,654 @@ import logging
 import os
 import re
 import time
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import httpx
-from fastapi import FastAPI, HTTPException, Header, Request
-from fastapi.middleware.cors import CORSMiddleware
+import jwt
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 LOG = logging.getLogger("om-access-bridge")
-logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
+logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
+                    format="%(asctime)s %(levelname)s %(name)s %(message)s")
+# One line per HTTP call every reconcile round is noise; errors still surface.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
-KEYCLOAK_URL = os.environ.get("KEYCLOAK_URL", "http://keycloak.uwv-auth.svc.cluster.local:80")
-KEYCLOAK_REALM = os.environ.get("KEYCLOAK_REALM", "uwv")
-KEYCLOAK_CLIENT_ID = os.environ.get("KEYCLOAK_CLIENT_ID", "om-access-bridge")
-KEYCLOAK_CLIENT_SECRET = os.environ.get("KEYCLOAK_CLIENT_SECRET", "")
-OM_WEBHOOK_SECRET = os.environ.get("OM_WEBHOOK_SECRET", "")
-OM_BASE_URL = os.environ.get("OM_BASE_URL", "http://openmetadata.uwv-meta.svc.cluster.local:8585")
-OM_ADMIN_TOKEN = os.environ.get("OM_ADMIN_TOKEN", "")
-CORS_ALLOWED_ORIGINS = [
-    o.strip() for o in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",") if o.strip()
-]
-REPLAY_WINDOW_SECONDS = int(os.environ.get("REPLAY_WINDOW_SECONDS", "300"))
+HERE = Path(__file__).parent
 
-# Trino's catalog naming komt overeen met OM's database-segment, niet
-# service. Een aanvraag op een glossary-term zonder asset-link wordt
-# afgewezen (kan niet naar concrete schema mappen).
-#
-# OM ingest registreert Trino als service "uwv-trino" (zie
-# platform/13-openmetadata-config/services/). Oude conventie "trino"
-# blijft als backward-compat — beide herkenbaar.
-SUPPORTED_SERVICES = {"trino", "uwv-trino"}
 
-# OM ChangeEvent's `about` field wraps the entity FQN in an entity-ref
-# token, e.g. `<#E::table::uwv-trino.gold.uc11.tbl>`. The bridge accepts
-# both wrapped and bare FQNs; this regex extracts the bare form when
-# wrapped. The entityType segment (`table` here) is not used — the
-# bridge already enforces the parent event's entityType separately.
-_ENTITY_REF_RE = re.compile(r"^<#E::[^:]+::(?P<fqn>.+)>$")
+def _env(name: str, default: str = "") -> str:
+    return os.environ.get(name, default).strip()
 
-app = FastAPI(title="OM Access Bridge — UWV data platform")
 
-if CORS_ALLOWED_ORIGINS:
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=CORS_ALLOWED_ORIGINS,
-        allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Content-Type"],
-        allow_credentials=False,
-    )
+OM_BASE_URL = _env("OM_BASE_URL", "http://openmetadata.uwv-meta.svc.cluster.local:8585").rstrip("/")
+OM_UI_URL = _env("OM_UI_URL", OM_BASE_URL).rstrip("/")
+# Token of a bot with impersonation enabled (allowImpersonation + Impersonate
+# permission). OM_ADMIN_TOKEN is the pre-2.x name.
+OM_BOT_TOKEN = _env("OM_BOT_TOKEN") or _env("OM_ADMIN_TOKEN")
+OM_WEBHOOK_SECRET = _env("OM_WEBHOOK_SECRET")
+TRINO_SERVICE = _env("TRINO_SERVICE", "trino")
 
-# In-memory replay-protectie. State is best-effort; bij restart willen we
-# liever dubbel-applyen (idempotent in Keycloak) dan grants missen.
-_processed_events: set[str] = set()
+KEYCLOAK_URL = _env("KEYCLOAK_URL", "http://keycloak.uwv-auth.svc.cluster.local:80").rstrip("/")
+KEYCLOAK_REALM = _env("KEYCLOAK_REALM", "uwv")
+KEYCLOAK_CLIENT_ID = _env("KEYCLOAK_CLIENT_ID", "om-access-bridge")
+KEYCLOAK_CLIENT_SECRET = _env("KEYCLOAK_CLIENT_SECRET")
+# Issuers accepted on user tokens: the browser-facing Keycloak URLs.
+KEYCLOAK_ISSUERS = [s.strip() for s in _env("KEYCLOAK_ISSUERS").split(",") if s.strip()]
+# Clients whose access tokens may file requests (the portal's oauth2-proxy).
+KEYCLOAK_ALLOWED_AZP = [s.strip() for s in _env("KEYCLOAK_ALLOWED_AZP", "portal").split(",") if s.strip()]
+# Realm roles the bridge creates carry this attribute; their members are
+# managed declaratively (exactly the users with a live grant).
+MANAGED_BY = "om-access-bridge"
+
+OPA_GRANTS_NAMESPACE = _env("OPA_GRANTS_NAMESPACE", "uwv-platform")
+OPA_GRANTS_CONFIGMAP = _env("OPA_GRANTS_CONFIGMAP", "opa-access-grants")
+
+RECONCILE_INTERVAL_SECONDS = int(_env("RECONCILE_INTERVAL_SECONDS", "20"))
+DEFAULT_ACCESS_DAYS = int(_env("DEFAULT_ACCESS_DAYS", "90"))
+MAX_ACCESS_DAYS = int(_env("MAX_ACCESS_DAYS", "365"))
+WORKFLOW_FILE = Path(_env("WORKFLOW_FILE", str(HERE / "workflows" / "DataAccessRequestTaskWorkflow.json")))
+
+ACTIVE_STATUSES = "Approved,Granted,ManualRevoke"
+_ENTITY_LINK = re.compile(r"^<#E::(?P<type>[^:]+)::(?P<fqn>.+?)>$")
 
 
 # ---------------------------------------------------------------------------
-# HMAC verify
+# Pure logic (unit-tested in test_app.py)
 # ---------------------------------------------------------------------------
 
 
-def _decode_received_signature(received: str) -> tuple[bytes, str] | None:
-    """Decode an X-OM-Signature value (after stripping `sha256=`).
+def _unquote_fqn_part(part: str) -> str:
+    return part[1:-1] if len(part) >= 2 and part[0] == part[-1] == '"' else part
 
-    OM 1.12 emits the HMAC as base64 (standard or URL-safe, with or
-    without padding). Earlier OM versions and our own test path emit hex.
-    Returns (raw_digest_bytes, kind) on success, None on bad format.
-    `kind` is "hex" / "base64" for log/debug only.
-    """
-    s = received.strip()
-    if len(s) == 64 and all(c in "0123456789abcdefABCDEF" for c in s):
-        try:
-            return bytes.fromhex(s), "hex"
-        except ValueError:
-            pass
-    s_padded = s + "=" * (-len(s) % 4)
-    for decoder in (base64.b64decode, base64.urlsafe_b64decode):
-        try:
-            raw = decoder(s_padded.encode(), validate=False)
-        except (binascii.Error, ValueError):
-            continue
-        if len(raw) == 32:  # SHA-256 → 32 bytes
-            return raw, "base64"
+
+def split_fqn(fqn: str) -> list[str]:
+    """Split an OpenMetadata FQN on dots outside double quotes."""
+    parts, cur, quoted = [], "", False
+    for ch in fqn:
+        if ch == '"':
+            quoted = not quoted
+            cur += ch
+        elif ch == "." and not quoted:
+            parts.append(_unquote_fqn_part(cur))
+            cur = ""
+        else:
+            cur += ch
+    parts.append(_unquote_fqn_part(cur))
+    return parts
+
+
+def parse_about(about: Any) -> tuple[str, str] | None:
+    """Return (entity_type, fqn) from a task's `about` (entity link or reference)."""
+    if isinstance(about, dict):
+        etype, fqn = about.get("type"), about.get("fullyQualifiedName") or about.get("name")
+        return (etype, fqn) if etype and fqn else None
+    if isinstance(about, str):
+        m = _ENTITY_LINK.match(about.strip())
+        if m:
+            return m.group("type"), m.group("fqn")
     return None
 
 
-def _verify_signature(raw_body: bytes, signature_header: str, timestamp: str) -> None:
-    """Verify the OM webhook HMAC-signature.
-
-    OM 1.12's GenericPublisher (SubscriptionUtil.prepareWebhookHeaders →
-    calculateHMAC) signs the JSON body alone and sends:
-      `X-OM-Signature: sha256=<base64(HmacSHA256(secret, body))>`.
-    There is no `X-OM-Timestamp` header in OM 1.12. The HMAC is
-    base64-encoded (not hex like Stripe/GitHub-style webhooks).
-
-    Earlier bridge versions (and this function's legacy mode) expected
-    `timestamp.body` payload + `X-OM-Timestamp` header, with hex HMAC.
-    To stay compatible with our own /replay path and unit tests we still
-    accept that scheme when both a timestamp header and a matching HMAC
-    are present.
-
-    Replay protection for the canonical OM path comes from
-    `_processed_events` keyed on task_id — OM retries with the same id.
-    """
-    if not OM_WEBHOOK_SECRET:
-        raise HTTPException(status_code=500, detail="OM_WEBHOOK_SECRET niet geconfigureerd")
-    if not signature_header or not signature_header.startswith("sha256="):
-        raise HTTPException(status_code=401, detail="Ontbrekende of ongeldige X-OM-Signature")
-    received = signature_header.split("=", 1)[1]
-    secret_bytes = OM_WEBHOOK_SECRET.encode()
-
-    decoded = _decode_received_signature(received)
-    if decoded is None:
-        LOG.warning("X-OM-Signature kon niet als hex/base64 worden gedecodeerd: %r", received[:80])
-        raise HTTPException(status_code=401, detail="X-OM-Signature niet decodeerbaar")
-    received_raw, sig_kind = decoded
-
-    # Canonical OM 1.12 scheme: body-only HMAC.
-    expected_body = hmac.new(secret_bytes, raw_body, hashlib.sha256).digest()
-    if hmac.compare_digest(expected_body, received_raw):
-        LOG.debug("HMAC OK via body-only (%s)", sig_kind)
-        return
-
-    # Legacy / self-signed: `timestamp.body` HMAC, requires X-OM-Timestamp.
-    if timestamp:
-        try:
-            ts = int(timestamp)
-        except (TypeError, ValueError):
-            raise HTTPException(status_code=401, detail="Ongeldig X-OM-Timestamp")
-        drift = abs(time.time() - ts)
-        if drift > REPLAY_WINDOW_SECONDS:
-            raise HTTPException(
-                status_code=401,
-                detail=f"Timestamp buiten ±{REPLAY_WINDOW_SECONDS}s window",
-            )
-        signed = f"{timestamp}.".encode() + raw_body
-        expected_legacy = hmac.new(secret_bytes, signed, hashlib.sha256).digest()
-        if hmac.compare_digest(expected_legacy, received_raw):
-            LOG.debug("HMAC OK via legacy timestamp.body (%s)", sig_kind)
-            return
-
-    raise HTTPException(status_code=401, detail="HMAC-signature klopt niet")
+def role_for_about(about: Any, trino_service: str = TRINO_SERVICE) -> str | None:
+    """The Keycloak realm role an access request on `about` grants, or None."""
+    parsed = parse_about(about)
+    if not parsed:
+        return None
+    etype, fqn = parsed
+    if etype == "dataProduct":
+        return f"data_product:{fqn}"
+    if etype == "table":
+        parts = split_fqn(fqn)
+        if len(parts) == 4 and parts[0] == trino_service:
+            return f"data_access:{parts[1]}.{parts[2]}"
+    return None
 
 
-# ---------------------------------------------------------------------------
-# Keycloak client
-# ---------------------------------------------------------------------------
+def trino_table_name(table_fqn: str, trino_service: str = TRINO_SERVICE) -> str | None:
+    """`trino.gold.schema.table` -> `gold.schema.table` (OPA resource name)."""
+    parts = split_fqn(table_fqn)
+    if len(parts) == 4 and parts[0] == trino_service:
+        return ".".join(parts[1:])
+    return None
 
 
-class Keycloak:
-    """Dunne wrapper rond Keycloak Admin REST API.
-
-    Houdt geen tokens vast tussen requests; goedkoper en simpeler dan
-    refresh-handling, en het volume (één call per approval) rechtvaardigt
-    geen pool.
-    """
-
-    def __init__(self, base_url: str, realm: str, client_id: str, client_secret: str) -> None:
-        self._base = base_url.rstrip("/")
-        self._realm = realm
-        self._client_id = client_id
-        self._client_secret = client_secret
-
-    async def _token(self, client: httpx.AsyncClient) -> str:
-        url = f"{self._base}/realms/{self._realm}/protocol/openid-connect/token"
-        r = await client.post(
-            url,
-            data={
-                "grant_type": "client_credentials",
-                "client_id": self._client_id,
-                "client_secret": self._client_secret,
-            },
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
-        )
-        r.raise_for_status()
-        return r.json()["access_token"]
-
-    async def _find_user(self, client: httpx.AsyncClient, token: str, username: str) -> dict[str, Any]:
-        r = await client.get(
-            f"{self._base}/admin/realms/{self._realm}/users",
-            params={"username": username, "exact": "true"},
-            headers={"Authorization": f"Bearer {token}"},
-        )
-        r.raise_for_status()
-        users = r.json()
-        if not users:
-            raise HTTPException(status_code=404, detail=f"Keycloak-user {username!r} niet gevonden")
-        return users[0]
-
-    async def _ensure_role(self, client: httpx.AsyncClient, token: str, role_name: str) -> dict[str, Any]:
-        # GET role → if 404, POST.
-        get = await client.get(
-            f"{self._base}/admin/realms/{self._realm}/roles/{role_name}",
-            headers={"Authorization": f"Bearer {token}"},
-        )
-        if get.status_code == 200:
-            return get.json()
-        if get.status_code != 404:
-            get.raise_for_status()
-
-        create = await client.post(
-            f"{self._base}/admin/realms/{self._realm}/roles",
-            json={
-                "name": role_name,
-                "description": f"Self-service data access grant via OpenMetadata ({role_name})",
-                "attributes": {"grantedBy": ["om-access-bridge"]},
-            },
-            headers={"Authorization": f"Bearer {token}"},
-        )
-        # 201 = nieuwe rol; 409 = race-condition, beide is "rol bestaat nu".
-        if create.status_code not in (201, 409):
-            create.raise_for_status()
-
-        get_after = await client.get(
-            f"{self._base}/admin/realms/{self._realm}/roles/{role_name}",
-            headers={"Authorization": f"Bearer {token}"},
-        )
-        get_after.raise_for_status()
-        return get_after.json()
-
-    async def grant_role(self, username: str, role_name: str) -> None:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            token = await self._token(client)
-            user = await self._find_user(client, token, username)
-            role = await self._ensure_role(client, token, role_name)
-            r = await client.post(
-                f"{self._base}/admin/realms/{self._realm}/users/{user['id']}/role-mappings/realm",
-                json=[{"id": role["id"], "name": role["name"]}],
-                headers={"Authorization": f"Bearer {token}"},
-            )
-            # 204 = ok; 409 = al toegekend (idempotent ok).
-            if r.status_code not in (204, 409):
-                r.raise_for_status()
+def _name(ref: Any) -> str | None:
+    if isinstance(ref, dict):
+        return ref.get("name")
+    if isinstance(ref, str):
+        return ref
+    return None
 
 
-keycloak = Keycloak(KEYCLOAK_URL, KEYCLOAK_REALM, KEYCLOAK_CLIENT_ID, KEYCLOAK_CLIENT_SECRET)
+@dataclass
+class Action:
+    kind: str  # grant | expire | revoke | skip
+    task_id: str
+    task_key: str
+    user: str
+    role: str | None
+    transition: str | None = None
+    reason: str = ""
+
+
+@dataclass
+class Plan:
+    actions: list[Action] = field(default_factory=list)
+    # (user, role) pairs that must exist after this round: Granted tasks that
+    # are not expiring, plus the Approved tasks granted in this round.
+    keep: set[tuple[str, str]] = field(default_factory=set)
+
+
+def plan(tasks: list[dict[str, Any]], now_ms: int, bot_name: str) -> Plan:
+    """Decide what to do with the active Data Access Request tasks."""
+    p = Plan()
+    revokes: list[Action] = []
+    for t in tasks:
+        tid, key = t.get("id", ""), t.get("taskId") or t.get("id", "")
+        user = _name(t.get("createdBy"))
+        role = role_for_about(t.get("about"))
+        status = t.get("status")
+        if not user or not role:
+            p.actions.append(Action("skip", tid, key, user or "?", role,
+                                    reason=f"unsupported request about={t.get('about')!r}"))
+            continue
+        approver = _name(t.get("approvedBy"))
+        valid_approval = bool(approver) and approver not in (user, bot_name)
+        if status in ("Approved", "Granted") and not valid_approval:
+            # OpenMetadata already refuses self-approval (TaskAuthorPolicy);
+            # this guards against a bot or a misconfigured workflow approving.
+            p.actions.append(Action("skip", tid, key, user, role,
+                                    reason=f"approval by {approver!r} is not a valid approval"))
+            continue
+        if status == "Approved":
+            p.actions.append(Action("grant", tid, key, user, role, "markAsGranted",
+                                    reason=f"approved by {approver}"))
+            p.keep.add((user, role))
+        elif status == "Granted":
+            expires = (t.get("payload") or {}).get("expirationDate")
+            if isinstance(expires, (int, float)) and expires <= now_ms:
+                p.actions.append(Action("expire", tid, key, user, role, "expire",
+                                        reason="access period ended"))
+            else:
+                p.keep.add((user, role))
+        elif status == "ManualRevoke":
+            transition = "markAsExpired" if t.get("workflowStageId") == "expiring" else "markAsRevoked"
+            revokes.append(Action("revoke", tid, key, user, role, transition))
+    # Removals last, and only for roles no other live request still needs.
+    for a in revokes:
+        if (a.user, a.role) in p.keep:
+            a.reason = "role kept: another granted request covers it"
+        p.actions.append(a)
+    return p
+
+
+def grants_document(keep: set[tuple[str, str]], products: dict[str, list[str]]) -> dict[str, Any]:
+    users: dict[str, list[str]] = {}
+    for user, role in sorted(keep):
+        users.setdefault(user, []).append(role)
+    return {
+        "users": users,
+        "data_products": {name: {"tables": sorted(tables)} for name, tables in sorted(products.items())},
+    }
+
+
+def verify_signature(secret: str, body: bytes, header: str) -> bool:
+    """OpenMetadata signs webhooks as `sha256=<base64(HMAC-SHA256(secret, body))>`."""
+    if not secret or not header.startswith("sha256="):
+        return False
+    received = header.split("=", 1)[1].strip()
+    digest = hmac.new(secret.encode(), body, hashlib.sha256).digest()
+    candidates = {base64.b64encode(digest).decode(), base64.urlsafe_b64encode(digest).decode(), digest.hex()}
+    candidates |= {c.rstrip("=") for c in candidates}
+    return any(hmac.compare_digest(received, c) for c in candidates)
 
 
 # ---------------------------------------------------------------------------
-# OpenMetadata client (Task-creatie)
+# OpenMetadata
 # ---------------------------------------------------------------------------
 
 
 class OpenMetadata:
-    """Dunne wrapper voor het aanmaken van een Task in OpenMetadata.
-
-    Gebruikt een long-lived admin/ingestion-bot JWT — POST namens een
-    gebruiker via het `from`-veld van het Thread/Task-object.
-    """
-
     def __init__(self, base_url: str, token: str) -> None:
-        self._base = base_url.rstrip("/")
-        self._token = token
-        # OM 1.5+ verwacht UUIDs in EntityReferences; cache lookups om
-        # round-trips te beperken.
-        self._user_id_cache: dict[str, str] = {}
+        self.base = base_url
+        self.token = token
+        claims = jwt.decode(token, options={"verify_signature": False}) if token else {}
+        # OM bot tokens carry the bot user's name in `sub`.
+        self.bot_name: str = claims.get("sub", "")
 
-    def _auth(self) -> dict[str, str]:
-        return {"Authorization": f"Bearer {self._token}"}
+    def _client(self, as_user: str | None = None) -> httpx.AsyncClient:
+        headers = {"Authorization": f"Bearer {self.token}"}
+        if as_user:
+            headers["X-Impersonate-User"] = as_user
+        return httpx.AsyncClient(base_url=f"{self.base}/api/v1", headers=headers, timeout=30.0)
 
-    async def lookup_user_id(self, client: httpx.AsyncClient, username: str) -> str | None:
-        if username in self._user_id_cache:
-            return self._user_id_cache[username]
-        r = await client.get(
-            f"{self._base}/api/v1/users/name/{username}",
-            headers=self._auth(),
-        )
-        if r.status_code == 200:
-            uid = r.json().get("id")
-            if uid:
-                self._user_id_cache[username] = uid
-                return uid
-        LOG.warning("OM user %s niet vindbaar (status=%d)", username, r.status_code)
-        return None
-
-    async def ensure_user(self, client: httpx.AsyncClient, username: str) -> str:
-        """Vind of maak een OM-user aan voor `username`.
-
-        OM 1.5 maakt users normaal automatisch aan bij eerste SSO-login,
-        maar voor het portal-form (waar de gebruiker mogelijk nog nooit
-        OM heeft geopend) ensuren we hier expliciet. Idempotent op 409.
-        """
-        uid = await self.lookup_user_id(client, username)
-        if uid:
-            return uid
-        r = await client.post(
-            f"{self._base}/api/v1/users",
-            json={
-                "name": username,
-                "email": f"{username}@uwv-platform.local",
-                "isBot": False,
-                "isAdmin": False,
-            },
-            headers={**self._auth(), "Content-Type": "application/json"},
-        )
-        if r.status_code in (200, 201):
-            uid = r.json().get("id")
-            if uid:
-                self._user_id_cache[username] = uid
-                return uid
-        if r.status_code == 409:  # race condition — fetch again
-            uid = await self.lookup_user_id(client, username)
-            if uid:
-                return uid
-        LOG.error("OM ensure_user faalde voor %s: %s %s", username, r.status_code, r.text[:200])
-        raise HTTPException(
-            status_code=502,
-            detail=f"Kan OM-user {username!r} niet aanmaken (status={r.status_code})",
-        )
-
-    async def get_table(self, client: httpx.AsyncClient, fqn: str) -> dict[str, Any]:
-        r = await client.get(
-            f"{self._base}/api/v1/tables/name/{fqn}",
-            params={"fields": "owners"},
-            headers=self._auth(),
-        )
-        if r.status_code == 404:
-            raise HTTPException(
-                status_code=404,
-                detail=f"Asset {fqn!r} niet gevonden in OpenMetadata (run ingestion?)",
-            )
-        r.raise_for_status()
-        return r.json()
-
-    async def resolve_assignee_refs(
-        self,
-        client: httpx.AsyncClient,
-        usernames: list[str],
-    ) -> list[dict[str, str]]:
-        refs: list[dict[str, str]] = []
-        for u in usernames:
-            uid = await self.lookup_user_id(client, u)
-            if uid:
-                refs.append({"id": uid, "type": "user", "name": u})
-        return refs
-
-    async def lookup_team_users(
-        self,
-        client: httpx.AsyncClient,
-        team_name: str,
-    ) -> list[str]:
-        """Resolve a Team's member-usernames.
-
-        Returns the list of `users[].name` on a Team entity. Empty list
-        if the team has no users or doesn't exist. Used to expand
-        Group/Team owners into real human assignees so an access-request
-        Task lands on someone who can actually approve it.
-        """
-        r = await client.get(
-            f"{self._base}/api/v1/teams/name/{team_name}",
-            params={"fields": "users"},
-            headers=self._auth(),
-        )
-        if r.status_code != 200:
-            LOG.warning("OM team %s niet vindbaar (status=%d)", team_name, r.status_code)
-            return []
-        users = r.json().get("users") or []
-        return [u.get("name") for u in users if u.get("name")]
-
-    async def create_request_task(
-        self,
-        *,
-        requester: str,
-        fqn: str,
-        purpose: str,
-        motivation: str,
-        duration: str,
-        assignees: list[dict[str, str]],
-    ) -> dict[str, Any]:
-        message = (
-            f"Request Access — gebruiker {requester}, doel {purpose}"
-            f"{', geldig ' + duration if duration else ''}.\n\n"
-            f"Motivatie:\n{motivation or '(geen)'}"
-        )
-        # OM 1.5 CreateThread schema: het veld heet `taskDetails`, niet `task`.
-        # Known fields: chatbotDetails, message, from, announcementDetails,
-        # about, addressedTo, type, taskDetails.
-        body = {
-            "from": requester,
-            "message": message,
-            "about": f"<#E::table::{fqn}>",
-            "type": "Task",
-            "taskDetails": {
-                "type": "RequestDescription",
-                "assignees": assignees,
-            },
-        }
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            r = await client.post(
-                f"{self._base}/api/v1/feed",
-                json=body,
-                headers={**self._auth(), "Content-Type": "application/json"},
-            )
-            if r.status_code not in (200, 201):
-                LOG.error("OM Task POST faalde: %s %s", r.status_code, r.text[:500])
-                raise HTTPException(
-                    status_code=502,
-                    detail=f"OM Task POST faalde (status={r.status_code})",
-                )
+    async def get(self, path: str, **params: Any) -> Any:
+        async with self._client() as c:
+            r = await c.get(path, params=params)
+            r.raise_for_status()
             return r.json()
 
+    async def ensure_workflow(self) -> None:
+        definition = json.loads(WORKFLOW_FILE.read_text())
+        async with self._client() as c:
+            r = await c.put("/governance/workflowDefinitions", json=definition)
+            if r.status_code >= 300:
+                raise RuntimeError(f"workflow upsert failed: {r.status_code} {r.text[:300]}")
+        LOG.info("Workflow %s installed (HTTP %s)", definition["name"], r.status_code)
 
-openmetadata = OpenMetadata(OM_BASE_URL, OM_ADMIN_TOKEN)
+    async def list_active_requests(self) -> list[dict[str, Any]]:
+        out, offset = [], 0
+        async with self._client() as c:
+            while True:
+                r = await c.get("/tasks/dataAccessRequests", params={
+                    "status": ACTIVE_STATUSES, "limit": 100, "offset": offset,
+                    "fields": "payload,about,createdBy,approvedBy,resolution,assignees"})
+                r.raise_for_status()
+                page = r.json().get("data", [])
+                out.extend(page)
+                if len(page) < 100:
+                    return out
+                offset += 100
 
+    async def list_requests_of(self, user: str) -> list[dict[str, Any]]:
+        async with self._client() as c:
+            r = await c.get("/tasks/dataAccessRequests", params={
+                "requestedBy": user, "limit": 50, "fields": "payload,about,createdBy,approvedBy,resolution"})
+            r.raise_for_status()
+            return r.json().get("data", [])
 
-class AccessRequestBody(BaseModel):
-    asset_fqn: str = Field(..., description="trino.<catalog>.<schema>.<table>")
-    requester: str = Field(..., min_length=1, description="username uit Keycloak")
-    purpose: str = Field(..., min_length=1, description="doelbinding (klantcontact, etc.)")
-    motivation: str = ""
-    duration: str = ""
+    async def resolve(self, task_id: str, transition: str, comment: str) -> None:
+        async with self._client() as c:
+            r = await c.post(f"/tasks/{task_id}/resolve", json={"transitionId": transition, "comment": comment})
+            if r.status_code >= 300:
+                raise RuntimeError(f"resolve {transition} failed: {r.status_code} {r.text[:300]}")
+
+    async def data_product_tables(self) -> dict[str, list[str]]:
+        products: dict[str, list[str]] = {}
+        async with self._client() as c:
+            r = await c.get("/dataProducts", params={"limit": 1000})
+            r.raise_for_status()
+            for dp in r.json().get("data", []):
+                fqn = dp["fullyQualifiedName"]
+                tables, offset = [], 0
+                while True:
+                    a = await c.get(f"/dataProducts/name/{quote(fqn, safe='')}/assets", params={"limit": 500, "offset": offset})
+                    a.raise_for_status()
+                    page = a.json().get("data", [])
+                    for asset in page:
+                        if asset.get("type") == "table":
+                            name = trino_table_name(asset.get("fullyQualifiedName", ""))
+                            if name:
+                                tables.append(name)
+                    if len(page) < 500:
+                        break
+                    offset += 500
+                products[fqn] = tables
+        return products
+
+    async def create_request(self, *, requester: str, about: str, reason: str, expires_ms: int) -> dict[str, Any]:
+        body = {
+            "type": "DataAccessRequest",
+            "category": "DataAccess",
+            "about": about,
+            "reviewers": [self.bot_name],
+            "payload": {
+                "accessType": "FullAccess",
+                "requestedAccess": "Read",
+                "reason": reason,
+                "expirationDate": expires_ms,
+            },
+        }
+        async with self._client(as_user=requester) as c:
+            r = await c.post("/tasks", json=body)
+        if r.status_code >= 300:
+            try:
+                message = r.json().get("message", r.text)
+            except ValueError:
+                message = r.text
+            if "non-existent user" in message:
+                raise HTTPException(status_code=409, detail=(
+                    f"You have no OpenMetadata account yet. Sign in to OpenMetadata once ({OM_UI_URL}), "
+                    "or wait for the nightly user sync, then submit the request again."))
+            raise HTTPException(status_code=r.status_code if r.status_code < 500 else 502,
+                                detail=f"OpenMetadata: {message[:300]}")
+        return r.json()
 
 
 # ---------------------------------------------------------------------------
-# Event handling
+# Keycloak
 # ---------------------------------------------------------------------------
 
 
-def _parse_grant(event: dict[str, Any]) -> tuple[str, str, str]:
-    """Return (requester_username, role_name, task_id).
+class Keycloak:
+    def __init__(self) -> None:
+        self.admin = f"{KEYCLOAK_URL}/admin/realms/{KEYCLOAK_REALM}"
+        self._jwks: jwt.PyJWKClient | None = None
 
-    Handles two OM event shapes:
+    async def _token(self, c: httpx.AsyncClient) -> str:
+        r = await c.post(f"{KEYCLOAK_URL}/realms/{KEYCLOAK_REALM}/protocol/openid-connect/token", data={
+            "grant_type": "client_credentials", "client_id": KEYCLOAK_CLIENT_ID,
+            "client_secret": KEYCLOAK_CLIENT_SECRET})
+        r.raise_for_status()
+        return r.json()["access_token"]
 
-    1. **OM 1.12+ ChangeEvent (canonical):**
-           {
-             "eventType":  "taskResolved",
-             "entityType": "THREAD",
-             "entity":     "<JSON-stringified Thread>",
-             ...
-           }
-       Inside the Thread we find `task` (RequestDescription block),
-       `about`, `createdBy`, `message`.
+    async def _roles(self, c: httpx.AsyncClient, headers: dict[str, str]) -> dict[str, dict]:
+        r = await c.get(f"{self.admin}/roles", params={"briefRepresentation": "false", "max": 5000},
+                        headers=headers)
+        r.raise_for_status()
+        return {x["name"]: x for x in r.json() if x["name"].startswith(("data_product:", "data_access:"))}
 
-    2. **Legacy / hand-crafted (tests, /replay):** Thread fields are at
-       the top level — `event["task"]`, `event["about"]`, etc.
+    async def _members(self, c: httpx.AsyncClient, headers: dict[str, str], role: str) -> dict[str, str]:
+        r = await c.get(f"{self.admin}/roles/{quote(role, safe='')}/users", params={"max": 5000},
+                        headers=headers)
+        r.raise_for_status()
+        return {u["username"]: u["id"] for u in r.json()}
 
-    Raises HTTPException als het event niet matched onze contract — een
-    afwijzing op format is correcter dan stilzwijgend negeren.
-    """
-    # Only accept the "user accepted the suggestion" event. OM 1.12 fires
-    # `taskClosed` for explicit rejections — never grant on those.
-    if event.get("eventType") != "taskResolved":
-        raise HTTPException(
-            status_code=400,
-            detail=f"Niet-taskResolved event: {event.get('eventType')!r}",
-        )
+    async def _user_id(self, c: httpx.AsyncClient, headers: dict[str, str], username: str) -> str | None:
+        r = await c.get(f"{self.admin}/users", params={"username": username, "exact": "true"}, headers=headers)
+        r.raise_for_status()
+        return r.json()[0]["id"] if r.json() else None
 
-    # entityType is "THREAD" (uppercase) on OM 1.12, "task" on the legacy
-    # path. Accept both case-insensitively.
-    entity_type = (event.get("entityType") or "").lower()
-    if entity_type not in {"task", "thread"}:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Niet-task/thread event: {event.get('entityType')!r}",
-        )
+    async def sync(self, keep: set[tuple[str, str]], revoke: set[tuple[str, str]]) -> set[str]:
+        """Make Keycloak match the live grants; return usernames Keycloak does not know.
 
-    # In the OM 1.12 ChangeEvent, the Thread is shipped as a JSON-encoded
-    # string under `entity`. Parse it if present; otherwise fall back to
-    # the legacy flat layout.
-    raw_entity = event.get("entity")
-    thread: dict[str, Any]
-    if isinstance(raw_entity, str) and raw_entity.lstrip().startswith("{"):
+        keep:   (user, role) pairs that must exist; missing roles are created.
+        revoke: pairs to remove from roles the bridge does not manage (roles an
+                administrator created); managed roles are reconciled in full.
+        """
+        missing: set[str] = set()
+        async with httpx.AsyncClient(timeout=15.0) as c:
+            headers = {"Authorization": f"Bearer {await self._token(c)}"}
+            roles = await self._roles(c, headers)
+            wanted: dict[str, set[str]] = {}
+            for user, role in keep:
+                wanted.setdefault(role, set()).add(user)
+            for role in wanted.keys() - roles.keys():
+                cr = await c.post(f"{self.admin}/roles", headers=headers, json={
+                    "name": role,
+                    "description": "Granted through approved OpenMetadata Data Access Requests. "
+                                   "Members are managed by om-access-bridge: do not edit by hand.",
+                    "attributes": {"managedBy": [MANAGED_BY]}})
+                if cr.status_code not in (201, 409):
+                    cr.raise_for_status()
+                LOG.info("Created Keycloak realm role %s", role)
+            if wanted.keys() - roles.keys():
+                roles = await self._roles(c, headers)
+            managed = {n for n, r in roles.items() if MANAGED_BY in (r.get("attributes") or {}).get("managedBy", [])}
+            for role in sorted(managed | wanted.keys()):
+                rep = roles.get(role)
+                if not rep:
+                    continue
+                ref = [{"id": rep["id"], "name": rep["name"]}]
+                members = await self._members(c, headers, role)
+                for user in sorted(wanted.get(role, set()) - members.keys()):
+                    uid = await self._user_id(c, headers, user)
+                    if not uid:
+                        missing.add(user)
+                        continue
+                    r = await c.post(f"{self.admin}/users/{uid}/role-mappings/realm", json=ref, headers=headers)
+                    r.raise_for_status()
+                    LOG.info("Keycloak: granted %s to %s", role, user)
+                drop = set(members) - wanted.get(role, set()) if role in managed else {
+                    u for u, rl in revoke if rl == role and u in members and u not in wanted.get(role, set())}
+                for user in sorted(drop):
+                    r = await c.request("DELETE", f"{self.admin}/users/{members[user]}/role-mappings/realm",
+                                        json=ref, headers=headers)
+                    r.raise_for_status()
+                    LOG.info("Keycloak: removed %s from %s", role, user)
+        return missing
+
+    def verify_user_token(self, token: str) -> str:
+        """Verify a Keycloak access token from the portal session; return the username."""
+        if self._jwks is None:
+            self._jwks = jwt.PyJWKClient(
+                f"{KEYCLOAK_URL}/realms/{KEYCLOAK_REALM}/protocol/openid-connect/certs", cache_keys=True)
         try:
-            thread = json.loads(raw_entity)
-        except json.JSONDecodeError as e:
-            raise HTTPException(
-                status_code=400,
-                detail=f"event.entity is geen geldige JSON: {e}",
-            ) from e
-    elif isinstance(raw_entity, dict):
-        thread = raw_entity
-    else:
-        thread = event  # legacy / hand-crafted
-
-    task = thread.get("task") or event.get("task") or {}
-
-    # Status / resolution check.
-    #
-    # OM 1.12 RequestDescription tasks don't carry a `resolution` field —
-    # the signal is `task.status == "Closed"` after a `/resolve` (=
-    # accepted) call. The `taskResolved` eventType already excludes
-    # rejections (which fire `taskClosed`), so a closed task here means
-    # the suggestion was applied.
-    #
-    # Legacy support: accept resolution=="approved" too.
-    status = (task.get("status") or "").lower()
-    resolution = (task.get("resolution") or "").lower()
-    if status != "closed" and resolution != "approved":
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                f"Task niet approved/closed: status={task.get('status')!r} "
-                f"resolution={task.get('resolution')!r}"
-            ),
-        )
-
-    # createdBy is the original requester (who opened the access-request
-    # Task), not the approver in `closedBy`/`updatedBy`.
-    requester = thread.get("createdBy") or event.get("createdBy") or task.get("createdBy")
-    if not requester:
-        raise HTTPException(status_code=400, detail="Task mist 'createdBy'")
-
-    # Convention guard (ADR-0008 / access-request-guide.md): alleen Tasks die
-    # expliciet "request access" in titel of description noemen worden als
-    # access-request behandeld. Dit voorkomt dat een RequestDescription-Task
-    # voor een puur description-doel per ongeluk een grant triggert.
-    title_or_msg = " ".join(filter(None, [
-        thread.get("message"),
-        thread.get("description"),
-        task.get("description"),
-        task.get("message"),
-        task.get("taskName"),
-    ])).lower()
-    if "request access" not in title_or_msg:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "Task is niet als access-request gemarkeerd. Conventie: voeg "
-                "'Request Access' toe aan de Task-description om de bridge te "
-                "triggeren — zie docs/access-request-guide.md (ADR-0008)."
-            ),
-        )
-
-    # `about` lives on the Thread (or on task in legacy events). It's the
-    # OM entity reference for the target asset and is wrapped as
-    # `<#E::table::FQN>` in real OM events; strip the wrapper.
-    about_raw = thread.get("about") or task.get("about") or ""
-    about = about_raw
-    m = _ENTITY_REF_RE.match(about_raw)
-    if m:
-        about = m.group("fqn")
-
-    parts = about.split(".")
-    if len(parts) < 3 or parts[0] not in SUPPORTED_SERVICES:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                f"Asset FQN {about_raw!r} niet bruikbaar — verwacht "
-                "<trino>.<catalog>.<schema>[.<table>] (optioneel met "
-                "<#E::table::...> wrapper)"
-            ),
-        )
-    catalog, schema = parts[1], parts[2]
-    role_name = f"data_access:{catalog}.{schema}"
-
-    task_id_raw = task.get("id")
-    if task_id_raw in (None, ""):
-        raise HTTPException(status_code=400, detail="Task mist 'id'")
-    # OM emits task.id as a positive integer; coerce to str for our
-    # downstream logging and response model.
-    task_id = str(task_id_raw)
-
-    return requester, role_name, task_id
+            key = self._jwks.get_signing_key_from_jwt(token).key
+            claims = jwt.decode(token, key, algorithms=["RS256"], options={"verify_aud": False},
+                                leeway=30)
+        except jwt.PyJWTError as e:
+            raise HTTPException(status_code=401, detail=f"Invalid session token: {e}") from e
+        if KEYCLOAK_ISSUERS and claims.get("iss") not in KEYCLOAK_ISSUERS:
+            raise HTTPException(status_code=401, detail="Session token from an unexpected issuer")
+        if KEYCLOAK_ALLOWED_AZP and claims.get("azp") not in KEYCLOAK_ALLOWED_AZP:
+            raise HTTPException(status_code=401, detail="Session token from an unexpected client")
+        username = claims.get("preferred_username")
+        if not username:
+            raise HTTPException(status_code=401, detail="Session token has no preferred_username")
+        return username
 
 
 # ---------------------------------------------------------------------------
-# HTTP endpoints
+# OPA grants ConfigMap (Kubernetes API, in-cluster service account)
 # ---------------------------------------------------------------------------
+
+
+class GrantsConfigMap:
+    """Writes key data.json of a ConfigMap the OPA bundle builder picks up
+    (label opa.stackable.tech/bundle=true): OPA sees it as
+    data.configmap["opa-access-grants"]["<namespace>"]."""
+
+    SA = Path("/var/run/secrets/kubernetes.io/serviceaccount")
+
+    async def publish(self, document: dict[str, Any]) -> bool:
+        payload = json.dumps(document, indent=2, sort_keys=True)
+        url = (f"https://kubernetes.default.svc/api/v1/namespaces/{OPA_GRANTS_NAMESPACE}"
+               f"/configmaps/{OPA_GRANTS_CONFIGMAP}")
+        headers = {"Authorization": f"Bearer {(self.SA / 'token').read_text()}"}
+        async with httpx.AsyncClient(verify=str(self.SA / "ca.crt"), timeout=15.0) as c:
+            r = await c.get(url, headers=headers)
+            r.raise_for_status()
+            if (r.json().get("data") or {}).get("data.json") == payload:
+                return False
+            r = await c.patch(url, content=json.dumps({"data": {"data.json": payload}}),
+                              headers={**headers, "Content-Type": "application/merge-patch+json"})
+            r.raise_for_status()
+        LOG.info("Published OPA grants: %d user(s), %d data product(s)",
+                 len(document["users"]), len(document["data_products"]))
+        return True
+
+
+# ---------------------------------------------------------------------------
+# Reconciler
+# ---------------------------------------------------------------------------
+
+openmetadata = OpenMetadata(OM_BASE_URL, OM_BOT_TOKEN)
+keycloak = Keycloak()
+grants_cm = GrantsConfigMap()
+_reconcile_lock = asyncio.Lock()
+_wake = asyncio.Event()
+_state: dict[str, Any] = {"last_run": None, "last_error": None, "runs": 0}
+_warned: set[str] = set()
+
+_COMMENTS = {
+    "markAsGranted": "Access granted by om-access-bridge ({reason}): Keycloak realm role {role}; "
+                     "Trino through OPA.",
+    "expire": "The access period ended; om-access-bridge removes the grant.",
+    "markAsRevoked": "om-access-bridge removed Keycloak realm role {role} and the OPA grant.",
+    "markAsExpired": "om-access-bridge removed Keycloak realm role {role} and the OPA grant.",
+}
+
+
+async def reconcile() -> dict[str, Any]:
+    async with _reconcile_lock:
+        tasks = await openmetadata.list_active_requests()
+        p = plan(tasks, int(time.time() * 1000), openmetadata.bot_name)
+        for a in p.actions:
+            if a.kind == "skip" and a.task_id not in _warned:
+                LOG.warning("%s skipped: %s", a.task_key, a.reason)
+                _warned.add(a.task_id)
+        revoke = {(a.user, a.role) for a in p.actions if a.kind == "revoke"}
+        missing = await keycloak.sync(p.keep, revoke)
+        for a in p.actions:
+            if a.user in missing and a.kind == "grant":
+                if a.task_id not in _warned:
+                    LOG.error("%s: Keycloak has no user %s; not granting", a.task_key, a.user)
+                    _warned.add(a.task_id)
+                a.transition = None
+        keep = {(u, r) for u, r in p.keep if u not in missing}
+        # Publish before moving any task on, so that Granted means enforced.
+        products = await openmetadata.data_product_tables()
+        await grants_cm.publish(grants_document(keep, products))
+        done: list[str] = []
+        for a in p.actions:
+            if not a.transition:
+                continue
+            try:
+                await openmetadata.resolve(a.task_id, a.transition,
+                                           _COMMENTS[a.transition].format(reason=a.reason, role=a.role))
+                done.append(f"{a.task_key} {a.kind} {a.role} ({a.user}) -> {a.transition}")
+            except Exception as e:  # one bad task must not block the others
+                LOG.error("%s: %s", a.task_key, e)
+        for line in done:
+            LOG.info(line)
+        _state.update(last_run=time.time(), last_error=None, runs=_state["runs"] + 1)
+        return {"active_requests": len(tasks), "done": done}
+
+
+async def _reconcile_loop() -> None:
+    while True:
+        try:
+            await reconcile()
+        except httpx.TransportError as e:  # OpenMetadata or Keycloak restarting
+            _state["last_error"] = str(e)[:300]
+            LOG.error("reconcile failed, will retry: %s", e)
+        except Exception as e:
+            _state["last_error"] = str(e)[:300]
+            LOG.exception("reconcile failed: %s", e)
+        try:
+            await asyncio.wait_for(_wake.wait(), timeout=RECONCILE_INTERVAL_SECONDS)
+        except asyncio.TimeoutError:
+            pass
+        _wake.clear()
+
+
+# ---------------------------------------------------------------------------
+# HTTP
+# ---------------------------------------------------------------------------
+
+app = FastAPI(title="OM access bridge")
+
+
+@app.on_event("startup")
+async def _startup() -> None:
+    if not OM_BOT_TOKEN:
+        LOG.error("OM_BOT_TOKEN is not set; the bridge cannot work")
+        return
+    for attempt in range(30):
+        try:
+            await openmetadata.ensure_workflow()
+            break
+        except Exception as e:
+            LOG.warning("OpenMetadata not ready (%s); retry %d", e, attempt + 1)
+            await asyncio.sleep(10)
+    asyncio.create_task(_reconcile_loop())
+
+
+def _requester(token: str) -> str:
+    if not token:
+        raise HTTPException(status_code=401, detail="Not logged in (no portal session)")
+    return keycloak.verify_user_token(token)
 
 
 @app.get("/health")
 async def health() -> dict[str, Any]:
+    return {"status": "ok", "realm": KEYCLOAK_REALM, "bot": openmetadata.bot_name, "om": OM_BASE_URL,
+            "reconcile": {**_state, "interval_seconds": RECONCILE_INTERVAL_SECONDS}}
+
+
+@app.get("/")
+async def index() -> FileResponse:
+    # The portal embeds this page at /access-request/ (same host); no other
+    # site may frame it, so a click on "Request access" cannot be hijacked.
+    return FileResponse(HERE / "static" / "index.html", headers={
+        "Content-Security-Policy": "frame-ancestors 'self'",
+        "X-Frame-Options": "SAMEORIGIN",
+    })
+
+
+@app.get("/api/me")
+async def me(x_auth_request_access_token: str = Header(default="")) -> dict[str, Any]:
+    return {"user": _requester(x_auth_request_access_token), "om_ui": OM_UI_URL,
+            "default_days": DEFAULT_ACCESS_DAYS, "max_days": MAX_ACCESS_DAYS}
+
+
+@app.get("/api/data-products")
+async def data_products(x_auth_request_access_token: str = Header(default="")) -> list[dict[str, Any]]:
+    _requester(x_auth_request_access_token)
+    tables = await openmetadata.data_product_tables()
+    data = await openmetadata.get("/dataProducts", limit=1000, fields="owners,domains,experts")
+    out = []
+    for dp in data.get("data", []):
+        out.append({
+            "fqn": dp["fullyQualifiedName"],
+            "name": dp.get("displayName") or dp["name"],
+            "description": (dp.get("description") or "").strip(),
+            "domains": [d.get("displayName") or d.get("name") for d in dp.get("domains") or []],
+            "owners": [o.get("displayName") or o.get("name") for o in dp.get("owners") or []],
+            "tables": tables.get(dp["fullyQualifiedName"], []),
+            "url": f"{OM_UI_URL}/dataProduct/{dp['fullyQualifiedName']}",
+        })
+    return out
+
+
+def _summary(t: dict[str, Any]) -> dict[str, Any]:
+    parsed = parse_about(t.get("about")) or ("", "")
     return {
-        "status": "ok",
-        "keycloak": KEYCLOAK_URL,
-        "realm": KEYCLOAK_REALM,
-        "client": KEYCLOAK_CLIENT_ID,
-        "om_base": OM_BASE_URL,
-        "om_token_configured": bool(OM_ADMIN_TOKEN),
-        "cors_origins": CORS_ALLOWED_ORIGINS,
+        "task": t.get("taskId"),
+        "status": t.get("status"),
+        "about_type": parsed[0],
+        "about": parsed[1],
+        "role": role_for_about(t.get("about")),
+        "created_at": t.get("createdAt"),
+        "approved_by": _name(t.get("approvedBy")),
+        "expires_at": (t.get("payload") or {}).get("expirationDate"),
+        "reason": (t.get("payload") or {}).get("reason"),
+        "comment": (t.get("resolution") or {}).get("comment"),
     }
 
 
-@app.post("/api/request")
-async def create_access_request(body: AccessRequestBody) -> dict[str, Any]:
-    """Maakt een access-request Task aan op een Trino-asset in OpenMetadata.
-
-    De portal POST hier wanneer een gebruiker het access-request-formulier
-    submit. Wij vertalen het naar een Task met de conventie-string
-    "Request Access" in de message zodat de bestaande webhook-flow na
-    approval een grant uitvoert.
-    """
-    if not OM_ADMIN_TOKEN:
-        raise HTTPException(
-            status_code=500, detail="OM_ADMIN_TOKEN niet geconfigureerd in bridge"
-        )
-
-    parts = body.asset_fqn.split(".")
-    if len(parts) < 4 or parts[0] not in SUPPORTED_SERVICES:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                f"asset_fqn {body.asset_fqn!r} ongeldig — verwacht "
-                "trino.<catalog>.<schema>.<table>"
-            ),
-        )
-
-    async with httpx.AsyncClient(timeout=15.0) as client:
-        # Ensure de requester bestaat als OM-user. OM weigert anders
-        # CreateThread met "user instance not found" (404).
-        await openmetadata.ensure_user(client, body.requester)
-
-        asset = await openmetadata.get_table(client, body.asset_fqn)
-
-        # Owners → assignees. User-owners gaan direct erin; team/group-
-        # owners expanderen we naar hun users (een Task met alleen een
-        # team-assignee kan niet door een persoon worden geresolved). Als
-        # geen van beide bronnen iets oplevert, val terug op data.steward
-        # zodat de Task niet ongeassigned blijft hangen.
-        owners = asset.get("owners") or []
-        owner_names: list[str] = []
-        for o in owners:
-            name = o.get("name")
-            otype = o.get("type")
-            if not name:
-                continue
-            if otype == "user":
-                owner_names.append(name)
-            elif otype == "team":
-                team_members = await openmetadata.lookup_team_users(client, name)
-                if team_members:
-                    LOG.info(
-                        "Team-owner %s expanded naar %d user(s): %s",
-                        name, len(team_members), team_members,
-                    )
-                    owner_names.extend(team_members)
-                else:
-                    LOG.warning(
-                        "Team-owner %s heeft geen users — fallback naar data.steward",
-                        name,
-                    )
-        # Dedup terwijl volgorde behouden blijft.
-        seen: set[str] = set()
-        owner_names = [n for n in owner_names if not (n in seen or seen.add(n))]
-        if not owner_names:
-            owner_names = ["data.steward"]
-
-        assignees = await openmetadata.resolve_assignee_refs(client, owner_names)
-        if not assignees:
-            raise HTTPException(
-                status_code=500,
-                detail=(
-                    f"Geen van de assignees {owner_names!r} vindbaar als user "
-                    "in OpenMetadata — kan Task niet aanmaken."
-                ),
-            )
-
-        task = await openmetadata.create_request_task(
-            requester=body.requester,
-            fqn=body.asset_fqn,
-            purpose=body.purpose,
-            motivation=body.motivation,
-            duration=body.duration,
-            assignees=assignees,
-        )
-
-    LOG.info(
-        "Access-request Task aangemaakt: requester=%s asset=%s assignees=%s",
-        body.requester,
-        body.asset_fqn,
-        [a["name"] for a in assignees],
-    )
-
-    return {
-        "status": "created",
-        "task_id": task.get("id"),
-        "thread_id": task.get("id"),
-        "asset_fqn": body.asset_fqn,
-        "assignees": [a["name"] for a in assignees],
-        "message": "Aanvraag verzonden. Je krijgt een notificatie in OpenMetadata zodra de owner beslist.",
-    }
+@app.get("/api/requests")
+async def my_requests(x_auth_request_access_token: str = Header(default="")) -> list[dict[str, Any]]:
+    user = _requester(x_auth_request_access_token)
+    return [_summary(t) for t in await openmetadata.list_requests_of(user)]
 
 
-@app.post("/webhooks/om")
-async def webhook_om(
-    request: Request,
-    x_om_signature: str = Header(default=""),
-    x_om_timestamp: str = Header(default=""),
-) -> dict[str, str]:
-    raw = await request.body()
-    _verify_signature(raw, x_om_signature, x_om_timestamp)
-    event = await request.json()
-
-    requester, role_name, task_id = _parse_grant(event)
-    if task_id in _processed_events:
-        LOG.info("Task %s al verwerkt — no-op", task_id)
-        return {"status": "duplicate", "task_id": task_id}
-
-    LOG.info("Grant %s → user=%s task=%s", role_name, requester, task_id)
-    await keycloak.grant_role(requester, role_name)
-    _processed_events.add(task_id)
-
-    return {
-        "status": "granted",
-        "task_id": task_id,
-        "user": requester,
-        "role": role_name,
-    }
+class NewRequest(BaseModel):
+    data_product: str | None = Field(None, description="Data product FQN")
+    table: str | None = Field(None, description="Trino table FQN: trino.<catalog>.<schema>.<table>")
+    purpose: str = Field(..., min_length=3, max_length=200)
+    reason: str = Field(..., min_length=10, max_length=1500)
+    days: int = Field(DEFAULT_ACCESS_DAYS, ge=1)
 
 
-@app.post("/replay/{task_id}")
-async def replay_task(task_id: str, event: dict[str, Any]) -> dict[str, str]:
-    """Manueel her-toepassen wanneer een webhook gemist is.
+@app.post("/api/requests", status_code=201)
+async def create_request(body: NewRequest, x_auth_request_access_token: str = Header(default="")) -> dict[str, Any]:
+    user = _requester(x_auth_request_access_token)
+    if bool(body.data_product) == bool(body.table):
+        raise HTTPException(status_code=400, detail="Give either data_product or table")
+    about = (f"<#E::dataProduct::{body.data_product}>" if body.data_product
+             else f"<#E::table::{body.table}>")
+    if not role_for_about(about):
+        raise HTTPException(status_code=400, detail=f"Access to {about} cannot be granted on this platform")
+    days = min(body.days, MAX_ACCESS_DAYS)
+    expires_ms = int((time.time() + days * 86400) * 1000)
+    reason = f"Purpose: {body.purpose.strip()}\n\n{body.reason.strip()}"
+    task = await openmetadata.create_request(requester=user, about=about, reason=reason, expires_ms=expires_ms)
+    LOG.info("%s filed by %s about %s", task.get("taskId"), user, about)
+    return _summary(task)
 
-    Geen HMAC-check (vereist binnen-cluster reach via service-account RBAC);
-    re-uses dezelfde grant-logica.
-    """
-    _processed_events.discard(task_id)  # forceer re-process
-    if (event.get("task") or {}).get("id") != task_id:
-        raise HTTPException(status_code=400, detail="Body task.id mismatcht pad-parameter")
-    requester, role_name, parsed_task_id = _parse_grant(event)
-    await keycloak.grant_role(requester, role_name)
-    _processed_events.add(parsed_task_id)
-    return {"status": "replayed", "task_id": parsed_task_id, "user": requester, "role": role_name}
+
+@app.post("/webhooks/om", status_code=202)
+async def webhook(request: Request, x_om_signature: str = Header(default="")) -> dict[str, str]:
+    """OpenMetadata event subscription. The body is only a wake-up call."""
+    body = await request.body()
+    if not verify_signature(OM_WEBHOOK_SECRET, body, x_om_signature):
+        raise HTTPException(status_code=401, detail="Invalid X-OM-Signature")
+    _wake.set()
+    return {"status": "reconcile scheduled"}

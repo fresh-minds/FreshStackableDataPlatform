@@ -36,7 +36,7 @@ FAILED=0
 
 # ── 1. Embed-pagina HTML (oauth2-proxy gate → 302 of 200 met embed-frame).
 log "1/4 Astro static /embed/<id>/ pagina's bereikbaar"
-for id in grafana prometheus airflow superset jupyter openmetadata minio multica nanitics opensearch spark keycloak dbt-docs; do
+for id in grafana prometheus airflow superset jupyter openmetadata minio opensearch spark keycloak dbt-docs; do
   code=$(curl -sk -o /dev/null -w "%{http_code}" "${PORTAL}/embed/${id}/")
   if [[ "$code" == "200" || "$code" == "302" ]]; then
     pass "/embed/${id}/ → HTTP $code"
@@ -73,14 +73,14 @@ done
 # Grafana) en moest daarom ook X-Frame-Options strippen + CSP
 # frame-ancestors zetten.
 log "3/4 subdomain services sturen frame-ancestors CSP"
-for h in keycloak openmetadata minio-console multica nanitics opensearch spark superset; do
+for h in keycloak openmetadata minio-console opensearch spark superset; do
   csp=$(curl -sk -I "https://${h}.${PLATFORM_DOMAIN}${PORT_SUFFIX}/" 2>/dev/null \
     | grep -i "content-security-policy" | grep -i "frame-ancestors" || true)
   if [[ -n "$csp" ]] && echo "$csp" | grep -q "platform.${PLATFORM_DOMAIN}"; then
     pass "${h}: CSP frame-ancestors bevat platform.${PLATFORM_DOMAIN}"
   else
-    # Spark + nanitics zijn cluster-conditional (driver moet draaien)
-    if [[ "$h" == "spark" || "$h" == "nanitics" ]]; then
+    # Spark is cluster-conditional (driver moet draaien)
+    if [[ "$h" == "spark" ]]; then
       skip "${h}: CSP niet gevonden (mogelijk geen pod draaiend)"
     else
       fail "${h}: CSP frame-ancestors ontbreekt of mismatcht"

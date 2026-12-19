@@ -1,13 +1,17 @@
 """Pre-configured Trino client for the UWV Lab notebook image.
 
-Uses the trino-python-client. The X-Trino-User header is set to the Keycloak
-``preferred_username`` (injected by the JupyterHub spawner as ``TRINO_USER``);
-OPA receives that identity and applies the row filters, column masks and
-purpose-binding rules associated with the user's realm roles.
+Uses the trino-python-client. Trino authenticates every caller (since
+2026-12-17): notebooks send the user's Keycloak access token, which the
+JupyterHub spawner injects as ``KEYCLOAK_ACCESS_TOKEN`` (audience ``trino``,
+valid for the length of the login session). Trino takes the user name from
+the token's ``preferred_username``; ``TRINO_USER`` must match it, because
+acting as another user is denied. OPA then applies the row filters, column
+masks and grants of that user.
 
-For the dev cluster Trino runs with ``authentication: []`` so no password is
-required; production overlays add Bearer-token auth and this module honors
-``TRINO_PASSWORD`` if set.
+If the token has expired (after a login session of 8 hours), restart the
+server from the Hub (File > Hub Control Panel) to get a fresh one.
+``TRINO_PASSWORD`` is still honoured for scripts that run as a service
+account.
 """
 from __future__ import annotations
 
@@ -36,6 +40,21 @@ def _conf(**overrides: Any) -> dict[str, Any]:
     }
 
 
+def _auth(user: str):
+    """Keycloak token if the spawner provided one, else a password if set."""
+    token = os.environ.get("KEYCLOAK_ACCESS_TOKEN")
+    if token:
+        from trino.auth import JWTAuthentication
+
+        return JWTAuthentication(token)
+    password = os.environ.get("TRINO_PASSWORD")
+    if password:
+        from trino.auth import BasicAuthentication
+
+        return BasicAuthentication(user, password)
+    return None
+
+
 def connect(**overrides: Any):
     """Return a trino.dbapi.Connection ready to use.
 
@@ -49,12 +68,6 @@ def connect(**overrides: Any):
     from trino.dbapi import connect as _connect
 
     c = _conf(**overrides)
-    password = os.environ.get("TRINO_PASSWORD")
-    auth = None
-    if password:
-        from trino.auth import BasicAuthentication
-
-        auth = BasicAuthentication(c["user"], password)
     return _connect(
         host=c["host"],
         port=c["port"],
@@ -62,7 +75,7 @@ def connect(**overrides: Any):
         catalog=c["catalog"],
         schema=c["schema"],
         http_scheme=c["scheme"],
-        auth=auth,
+        auth=_auth(c["user"]),
         # In-cluster TLS is signed by the UWV CA bundle if mounted, otherwise
         # accept self-signed (dev cluster only).
         verify=os.environ.get("UWV_CA_BUNDLE") or False,
@@ -91,7 +104,14 @@ def sqlalchemy_engine(**overrides: Any):
     from sqlalchemy import create_engine
 
     c = _conf(**overrides)
+    connect_args: dict[str, Any] = {
+        "http_scheme": c["scheme"],
+        "verify": os.environ.get("CA_BUNDLE") or False,
+    }
+    auth = _auth(c["user"])
+    if auth is not None:
+        connect_args["auth"] = auth
     return create_engine(
         f"trino://{c['user']}@{c['host']}:{c['port']}/{c['catalog']}/{c['schema']}",
-        connect_args={"http_scheme": c["scheme"]},
+        connect_args=connect_args,
     )

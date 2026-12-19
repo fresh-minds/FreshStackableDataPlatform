@@ -1,10 +1,10 @@
 # 09-trino
 
-Trino — distributed SQL engine met OPA-authorisatie en OIDC-authenticatie.
+Trino — distributed SQL engine met OPA-authorisatie. Every caller authenticates (ADR-0013): services with a password, people with a Keycloak JWT.
 
 | Resource | Doel |
 |---|---|
-| `AuthenticationClass trino-static-uwv` + `Secret trino-static-users` | Static-user voor smoke-tests + break-glass (dev-only). |
+| `AuthenticationClass trino-static-uwv` + `Secret trino-static-users` | One password account per service: `smoketest` (tests, Airflow/dbt), `superset`, `openmetadata`, `nao-agent`. Repo values are public dev defaults. |
 | `TrinoCluster uwv-trino` | 1 coordinator + 1 worker (scaled-down). |
 | `TrinoCatalog bronze/silver/gold/sensitive` | Vier catalogs, gerenderd uit templates op basis van `platform-config.yaml::table_format`. |
 

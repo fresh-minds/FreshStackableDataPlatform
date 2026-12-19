@@ -19,18 +19,10 @@ from airflow.models import Variable
 from airflow.operators.empty import EmptyOperator
 from airflow.providers.common.sql.operators.sql import SQLExecuteQueryOperator
 
-# Welke tabellen onderhouden? Voor de smoke houden we het bij de bronze-laag.
-# Productie: dynamisch via SHOW TABLES of een meta-tabel die OM voorziet.
-MAINTAIN_TABLES = [
-    ("bronze", "uwv", "persona_created"),
-    ("bronze", "uwv", "polisadm_ikv"),
-    ("bronze", "uwv", "ww_aanvraag"),
-    ("bronze", "uwv", "wia_aanvraag"),
-    ("bronze", "uwv", "wajong_dossier"),
-    ("bronze", "uwv", "zw_melding"),
-    ("bronze", "uwv", "crm_contact"),
-    ("bronze", "uwv", "fez_uitkeringslast"),
-]
+# Te onderhouden tabellen: (catalog, schema, tabel). Leeg sinds de UWV-
+# voorbeeldtabellen zijn verwijderd; voeg tabellen toe die OPTIMIZE/VACUUM
+# nodig hebben. Productie: dynamisch via SHOW TABLES of OpenMetadata.
+MAINTAIN_TABLES: list[tuple[str, str, str]] = []
 
 DEFAULT_ARGS = {
     "owner": "data-engineer",
@@ -67,7 +59,7 @@ with DAG(
     start_date=datetime(2026, 5, 1),
     catchup=False,
     max_active_runs=1,
-    tags=["maintenance", "uwv", "fase-6"],
+    tags=["maintenance", "fase-6"],
 ) as dag:
     start = EmptyOperator(task_id="start")
     end = EmptyOperator(task_id="end")

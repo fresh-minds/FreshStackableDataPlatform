@@ -204,7 +204,7 @@ A='Authorization: Bearer '\"\$T\"
 
 # 1. TOTP clearen voor demo-admins. NB: PUT moet username + email + enabled
 #    MEEsturen — partial body wist andere velden in Keycloak 24+.
-for u in platform.admin wajong.arbeidsdeskundige data.engineer; do
+for u in platform.admin data.engineer; do
   KCUID=\$(curl -fsS -H \"\$A\" \"\$KC/admin/realms/uwv/users?username=\$u\" 2>/dev/null | grep -oE '\"id\":\"[^\"]*\"' | head -1 | cut -d'\"' -f4)
   [ -z \"\$KCUID\" ] && continue
   curl -sS -X PUT -H \"\$A\" -H 'Content-Type: application/json' \"\$KC/admin/realms/uwv/users/\$KCUID\" -d \"{\\\"username\\\":\\\"\$u\\\",\\\"email\\\":\\\"\$u@\$DOMAIN\\\",\\\"emailVerified\\\":true,\\\"enabled\\\":true,\\\"requiredActions\\\":[]}\" -o /dev/null
@@ -259,7 +259,7 @@ fi
 
 # 5. policy attribute voor MinIO consoleAdmin op demo-admins. NB: PUT
 #    moet email + enabled MEEsturen om partial-body wipe te voorkomen.
-for u in wia.beoordelaar platform.admin; do
+for u in platform.admin; do
   KCUID=\$(curl -fsS -H \"\$A\" \"\$KC/admin/realms/uwv/users?username=\$u\" 2>/dev/null | grep -oE '\"id\":\"[^\"]*\"' | head -1 | cut -d'\"' -f4)
   [ -z \"\$KCUID\" ] && continue
   curl -sS -X PUT -H \"\$A\" -H 'Content-Type: application/json' \"\$KC/admin/realms/uwv/users/\$KCUID\" \\
@@ -287,7 +287,7 @@ for i in {1..30}; do
   sleep 5
 done
 if [[ "$STATE" = "true" ]]; then
-  for u in wia.beoordelaar platform.admin; do
+  for u in platform.admin; do
     kubectl -n uwv-platform exec uwv-airflow-webserver-default-0 -c airflow -- \
       airflow users add-role -e "$u@${PLATFORM_DOMAIN}" -r Admin 2>/dev/null | tail -1 | grep -v "does not exist" || true
   done
@@ -321,28 +321,9 @@ bash tests/smoke/09-portal-up.sh   || warn "smoke 09 meldt fouten"
 bash tests/smoke/14-embed-shell.sh || warn "smoke 14 meldt fouten"
 
 # ---------------------------------------------------------------------- 11
-log "11/11 OpenMetadata demo-seed: UI-fix + UC-mart entities + CGM-glossary links"
-# Drie idempotente acties die OM representatief maken voor de demo:
-#  - om-fix-search-mapping: patcht OS-index mappings — OM 1.12 markeert
-#                           glossaryTags/classificationTags als plain text
-#                           waardoor de Explore-UI 500't bij elke search.
-#                           Geen rebuild nodig; fielddata=true online.
-#  - om-demo-seed         : synthetiseert UC-mart tabel-entities + governance-
-#                           meta (owner/domain/dataProduct/Tier/CGM/PII) voor
-#                           UCs die dbt nog niet in Trino heeft gematerialiseerd.
-#  - om-glossary-link     : koppelt CGM-termen (Klantreis, EventStream, Fase,
-#                           Persona, Werknemer, Werkgever, Dienstverband, etc.)
-#                           aan bronze stg_- en mart-tables die de standaard
-#                           enrichment niet dekt.
-# Demo-seed + glossary-link wachten zelf op de openmetadata-init Job
-# (teams/domains/dataProducts/glossary). Faalt onschadelijk als OM nog
-# opspint — re-run met 'make om-fix-search-mapping && make om-demo-seed
-# && make om-glossary-link' is altijd veilig.
+log "11/11 OpenMetadata: search-index fix"
 bash "$ROOT/scripts/om-fix-search-mapping.sh" || warn "om-fix-search-mapping meldt fouten — UI Explore kan leeg blijven"
-bash "$ROOT/scripts/om-demo-seed.sh"          || warn "om-demo-seed meldt fouten — re-run handmatig"
-bash "$ROOT/scripts/om-glossary-link.sh"      || warn "om-glossary-link meldt fouten — re-run handmatig"
 
 echo
 ok "Alles klaar. Open: https://platform.${PLATFORM_DOMAIN}:${PLATFORM_PORT}/"
-echo "Login: wia.beoordelaar / uwv-dev-only-CHANGE-ME-Wia2026"
-echo "Of:    platform.admin   / uwv-dev-only-CHANGE-ME-Admin2026"
+echo "Login: platform.admin / uwv-dev-only-CHANGE-ME-Admin2026"

@@ -20,7 +20,7 @@ de OPA-policies zijn 1-op-1.
 | `silver` | `uwv-silver` | Geconformeerd, gepseudonimiseerd waar mogelijk | analisten + engineers |
 | `gold` | `uwv-gold` | CGM-conforme business products | domein-rollen via RBAC |
 | `sensitive` | `uwv-sensitive` | Bijzondere persoonsgegevens (art. 9 AVG, medisch) | strikt; 4-eyes principe |
-| `sandbox` | `uwv-sandbox` | Gepseudonimiseerd — voor researchers | researcher (read-only) |
+| `sandbox` | `uwv-sandbox` | Gepseudonimiseerd — voor onderzoek | via data-access-grant (read-only) |
 
 ## Toegangsstrategie
 
@@ -44,14 +44,13 @@ onveranderd (zie [ADR-0002](../adr/0002-iceberg-vs-delta.md)).
 
 Dit volgt 1-op-1 de rol-handleidingen:
 
-- **WIA-beoordelaar / Wajong-arbeidsdeskundige / etc.** → primair `gold`,
-  beperkt `silver` (eigen domein). Geen `bronze`.
+- **Data-consumenten (analisten)** → primair `gold` via een
+  `data_access:<catalog>.<schema>`-grant. Geen `bronze`.
 - **Data-engineer** → `bronze` (JIT), `silver`, `gold`, `sensitive` (alleen
   via break-glass).
 - **Data-steward** → read-only over alle zones (governance).
-- **Researcher** → uitsluitend `sandbox`.
 - **Platform-admin** → alles, maar elke query wordt audit-logged (zie
-  [Runbook](../runbook.md#audit-trail)).
+  [Runbook § 10.3](../runbook.md#103-per-release-audit-trail)).
 
 Welke kolommen je in een gold-mart precies ziet hangt af van de OPA-policies
 in [`opa-policies-src/`](https://github.com/fresh-minds/FreshStackableDataPlatform/tree/main/opa-policies-src).

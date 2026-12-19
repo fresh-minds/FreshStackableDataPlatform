@@ -1,0 +1,35 @@
+# Public endpoint: https://platform.eu-sovereigndataplatform.com/mcp plus its
+# OAuth protected-resource metadata (RFC 9728). No ingress auth: the server
+# itself requires a Keycloak bearer token (401 + WWW-Authenticate otherwise).
+# The edge (Caddy) lets these two paths past the portal sign-in guard.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: platform-mcp-public
+  namespace: odap-platform
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "1m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "120"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [platform.eu-sovereigndataplatform.com]
+      secretName: platform-public-tls
+  rules:
+    - host: platform.eu-sovereigndataplatform.com
+      http:
+        paths:
+          - path: /mcp
+            pathType: Prefix
+            backend:
+              service: { name: platform-mcp, port: { name: http } }
+          # ImplementationSpecific: ingress-nginx refuses a "." in Prefix
+          # paths. This host is in regex mode (om-access-bridge-public sets
+          # use-regex, which applies to the whole host), so this is a
+          # prefix match like the others.
+          - path: /.well-known/oauth-protected-resource
+            pathType: ImplementationSpecific
+            backend:
+              service: { name: platform-mcp, port: { name: http } }

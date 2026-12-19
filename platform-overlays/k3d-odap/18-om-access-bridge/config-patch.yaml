@@ -1,0 +1,6 @@
+# Live values for om-access-bridge-config (public domain behind Caddy).
+# Apply after the ODAP base:
+#   kubectl -n odap-platform patch configmap om-access-bridge-config --type merge --patch-file config-patch.yaml
+data:
+  KEYCLOAK_ISSUERS: "https://keycloak.eu-sovereigndataplatform.com/realms/odap"
+  OM_UI_URL: "https://openmetadata.eu-sovereigndataplatform.com"
